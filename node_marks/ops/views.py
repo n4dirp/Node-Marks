@@ -29,6 +29,7 @@ from ..core.views import (
     _list_views,
     _listed_full_index,
     _matching_view_message,
+    _overlay_search_query,
     _scope_pair,
     _show_tree,
     _show_view_tree,
@@ -122,7 +123,9 @@ def _reveal_view_button(context, area, space, view) -> None:
     scope, tree_type = _scope_pair(preferences, space, area)
     scene = getattr(context, "scene", None)
     tree = getattr(space, "edit_tree", None)
-    for position, candidate in enumerate(_list_views(scene, tree, scope, tree_type)):
+    compact = preferences is not None and bool(preferences.settings.use_compact_mode)
+    query = _overlay_search_query(preferences, area.as_pointer() if area is not None else None, compact)
+    for position, candidate in enumerate(_list_views(scene, tree, scope, tree_type, query)):
         try:
             if candidate.as_pointer() == view.as_pointer():
                 _state(area.as_pointer()).reveal_index = position

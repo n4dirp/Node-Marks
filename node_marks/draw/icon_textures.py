@@ -18,6 +18,8 @@ logger = logging.getLogger(base_package)
 
 GRIP_FILE = "blender_icon_grip.png"
 ADD_FILE = "blender_icon_add.png"
+SEARCH_FILE = "blender_icon_viewzoom.png"
+CLEAR_FILE = "blender_icon_x.png"
 DOWN_ARROW_FILE = "blender_icon_downarrow_hlt.png"
 SCOPE_FILE = "blender_icon_filter.png"
 TREES_FILE = "blender_icon_nodetree.png"
@@ -35,6 +37,8 @@ MODE_LIGHT_FILE = "blender_icon_light_data.png"
 ICON_FILES = {
     "add": ADD_FILE,
     "grip": GRIP_FILE,
+    "search": SEARCH_FILE,
+    "clear": CLEAR_FILE,
     "downarrow": DOWN_ARROW_FILE,
     "scope": SCOPE_FILE,
     "trees": TREES_FILE,

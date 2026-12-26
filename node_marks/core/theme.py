@@ -216,6 +216,13 @@ def _get_node_editor_theme_colors(settings: Any = None) -> dict[str, Any]:
         # Scroll indicator thumb: the theme's scroll item color, the same
         # palette Blender's own scrollbars paint with.
         "scroll_item": _theme_rgba("user_interface.wcol_scroll.item", (0.329, 0.329, 0.329, 1.0)),
+        # Search pill: the text widget palette Nodemap paints its search field
+        # with, matching Blender's own search fields.
+        "search_background": _theme_rgba("user_interface.wcol_text.inner", (0.114, 0.114, 0.114, 1.0)),
+        "search_background_selected": _theme_rgba("user_interface.wcol_text.inner_sel", (0.094, 0.094, 0.094, 1.0)),
+        "search_outline": _theme_rgba("user_interface.wcol_text.outline", (0.239, 0.239, 0.239, 1.0)),
+        "search_text": _theme_rgba("user_interface.wcol_text.text", (0.902, 0.902, 0.902, 1.0)),
+        "search_text_selected": _theme_rgba("user_interface.wcol_text.text_sel", (1.0, 1.0, 1.0, 1.0)),
         # Roundness: widget roundness in UI units, scaled to pixels.
         "widget_roundness": _theme_float("user_interface.wcol_regular.roundness", 0.4) * 12,
         "panel_roundness": _theme_float("user_interface.panel_roundness", 0.4) * 12,

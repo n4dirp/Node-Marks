@@ -133,6 +133,13 @@ class NODEMARKS_PG_settings(PropertyGroup):
         update=_update_redraw,
     )
 
+    show_search_bar: BoolProperty(
+        name="Search Box",
+        description="Show a search box in the overlay widget that filters the saved views by view name and tree name",
+        default=False,
+        update=_update_redraw,
+    )
+
     use_animations: BoolProperty(
         name="Animations",
         description="Animate switching between saved views of the active node tree",

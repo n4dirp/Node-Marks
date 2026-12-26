@@ -72,6 +72,27 @@ CHROME_SHADOW_COLOR: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.2)
 RECT_CLOSE_TOLERANCE: float = 0.005
 RECT_SIZE_RATIO_CAP: float = 1e6
 
+# Saved-view search box metrics, ported from Nodemap's type-list search pill.
+# Width limits of the search pill (widget-scale units): the pill hides below
+# the minimum width instead of collapsing, and clamps at the maximum width.
+SEARCH_BAR_MIN_WIDTH: float = 64.0
+SEARCH_BAR_MAX_WIDTH: float = 116.0
+# Inset of the magnifier glyph from the pill's left edge, and gap between the
+# glyph and the query text, in interface-scale units. Mirrors Blender's own
+# search field: its icon is inset by 4px, then the text sits 2px past the icon
+# slot plus the 0.4 widget-unit text margin, which lands the glyph-to-text gap
+# at 6px.
+SEARCH_ICON_INSET: float = 4.0
+SEARCH_ICON_GAP: float = 6.0
+# Caret width in the search pill, in widget-scale units.
+SEARCH_CARET_WIDTH: float = 2.0
+# Longest search query, in characters.
+SEARCH_MAX_LENGTH: int = 64
+# Placeholder text of the empty search pill.
+SEARCH_PLACEHOLDER: str = "Search"
+# Opacity of the placeholder text; a typed query keeps the normal text color.
+SEARCH_PLACEHOLDER_ALPHA: float = 0.1
+
 # UI text font used for the button labels.
 FONT_ID: int = 0
 # Label and sublabel font sizes for the overlay buttons, in ui_scale units.

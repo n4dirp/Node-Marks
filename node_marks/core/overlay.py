@@ -22,6 +22,9 @@ class HitKind(StrEnum):
     ``STRIP`` is the clipped band the view buttons scroll in, and ``PANEL``
     the backdrop behind the whole row. ``TREE_CARD`` is the tree-name card
     beside the panel; its release click frames every node of the tree.
+    ``SEARCH`` is the search pill and ``SEARCH_CLEAR`` its clear-query
+    button; the clear button sits inside the pill, so its entry leads the
+    pill's in the priority order.
     """
 
     VIEW = "view"
@@ -34,6 +37,8 @@ class HitKind(StrEnum):
     STRIP = "strip"
     PANEL = "panel"
     TREE_CARD = "tree_card"
+    SEARCH = "search"
+    SEARCH_CLEAR = "search_clear"
 
 
 @dataclass(frozen=True)

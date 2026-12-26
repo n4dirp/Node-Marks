@@ -36,7 +36,8 @@ from .labels import (
     select_content_names,
     unique_label,
 )
-from .state import get_area_scope
+from .search import matches, normalize_query
+from .state import get_area_scope, get_area_search_query
 
 logger = logging.getLogger(base_package)
 
@@ -430,15 +431,46 @@ def _view_is_listed(view, scope: str, tree, tree_type) -> bool:
     return tree is not None and _view_belongs(view, tree)
 
 
-def _list_views(scene, tree, scope: str, tree_type):
+def _view_matches_query(view, query: str) -> bool:
+    """Return True when *view* passes the search filter.
+
+    An empty *query* filters nothing and keeps every view; otherwise the view
+    passes when its label or tree name contains the normalized *query*.
+    """
+    if view is None:
+        return False
+    if not query:
+        return True
+    return matches(query, (view.label.strip(), _view_tree_label(view)))
+
+
+def _list_views(scene, tree, scope: str, tree_type, query: str = ""):
     """Return the saved views the list and overlay show, in collection order.
 
     It is the single source of truth for which views appear, so the sidebar
-    list and the overlay stay in sync.
+    list and the overlay stay in sync. A non-empty *query* narrows the listed
+    views by view name and tree name, the overlay search's filter under the
+    scope.
     """
     if scene is None:
         return ()
-    return tuple(view for view in _all_views(scene) if _view_is_listed(view, scope, tree, tree_type))
+    listed = tuple(view for view in _all_views(scene) if _view_is_listed(view, scope, tree, tree_type))
+    if not query:
+        return listed
+    return tuple(view for view in listed if _view_matches_query(view, query))
+
+
+def _overlay_search_query(preferences, area_ptr: int | None, compact: bool) -> str:
+    """Return the overlay's active search query, or "" when the search box is hidden.
+
+    The box hides in Compact Mode and when the Search Bar setting is off; a
+    dormant query filters nothing so the list stays whole again.
+    """
+    if preferences is None or compact:
+        return ""
+    if not getattr(preferences.settings, "show_search_bar", False):
+        return ""
+    return normalize_query(get_area_search_query(area_ptr))
 
 
 def _scope_pair(preferences, space, area=None):
@@ -460,18 +492,19 @@ def _full_index(scene, tree, position: int) -> int:
     return _listed_full_index(scene, tree, "TREE", None, position)
 
 
-def _listed_full_index(scene, tree, scope: str, tree_type, position: int) -> int:
+def _listed_full_index(scene, tree, scope: str, tree_type, position: int, query: str = "") -> int:
     """Return the collection index of the *position*-th listed view, or -1.
 
     Overlay buttons and shortcuts index the listed views while the sidebar
     selection refers to the whole scene collection, so selections map
-    through here first.
+    through here first. A non-empty *query* narrows the listed views first,
+    matching the overlay search's filtered strip.
     """
     if scene is None:
         return -1
     index = 0
     for item, view in enumerate(_all_views(scene)):
-        if _view_is_listed(view, scope, tree, tree_type):
+        if _view_is_listed(view, scope, tree, tree_type) and _view_matches_query(view, query):
             if index == position:
                 return item
             index += 1

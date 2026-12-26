@@ -77,6 +77,15 @@ class AreaState:
     anim_target_rect: Rect | None = None
     # Last computed save-button disabled state, held while animating.
     save_disabled: bool = False
+    # Saved-view search box, per editor: the typed query, its caret index, the
+    # focus and blur arming, and the text origin the draw publishes so a click
+    # in the pill can map to a caret index. The pill and clear-button rects
+    # ride the hit entries instead.
+    search_query: str = ""
+    search_cursor: int = 0
+    search_focused: bool = False
+    search_esc_armed: bool = False
+    search_text_start_x: float = 0.0
 
     def clear_presses(self) -> None:
         """Clear armed left and right presses."""
@@ -111,6 +120,14 @@ class AreaState:
         self.resizing = False
         self.resize_side = None
         self.resize_clamped = False
+
+    def clear_search(self) -> None:
+        """Clear the search box query, caret, focus, and blur arming."""
+        self.search_query = ""
+        self.search_cursor = 0
+        self.search_focused = False
+        self.search_esc_armed = False
+        self.search_text_start_x = 0.0
 
 
 _area_states: dict[int, AreaState] = {}
@@ -147,6 +164,18 @@ def get_area_scope(area_ptr: int | None) -> str | None:
         return None
     state = _area_states.get(area_ptr)
     return state.scope if state is not None else None
+
+
+def get_area_search_query(area_ptr: int | None) -> str:
+    """Return the raw search query of *area_ptr*, or "" when the area has no state.
+
+    Read-only: the query lives in the per-area runtime state, so each editor
+    filters its own saved-view list.
+    """
+    if area_ptr is None:
+        return ""
+    state = _area_states.get(area_ptr)
+    return state.search_query if state is not None else ""
 
 
 def clear_all_scope_overrides() -> int:

@@ -37,6 +37,7 @@ from ..core.views import (
     _find_framed_position,
     _is_current_view,
     _list_views,
+    _overlay_search_query,
     _scope_pair,
     _tree_is_storable,
     _tree_label,
@@ -129,7 +130,15 @@ def draw_node_marks() -> None:
     # pin is on.
     tree_label = _tree_label(tree)
     tree_pinned = bool(getattr(space, "pin", False))
-    views = _list_views(scene, tree, scope, tree_type)
+    compact = settings.use_compact_mode
+    # The search query narrows the listed views under the scope; a hidden box
+    # (setting off, Compact Mode) leaves it dormant and drops its focus so the
+    # I-beam never outlives the pill.
+    search_query = _overlay_search_query(preferences, area.as_pointer() if area else None, compact)
+    if not search_query and state.search_focused and (compact or not getattr(settings, "show_search_bar", False)):
+        state.search_focused = False
+        state.search_esc_armed = False
+    views = _list_views(scene, tree, scope, tree_type, search_query)
     ui_scale = _get_ui_scale()
     widget_scale = _get_widget_scale(settings, ui_scale)
     # One visible-rect read per frame: the current-view checks below
@@ -138,7 +147,6 @@ def draw_node_marks() -> None:
     # Icons stay at the interface scale: the 16 px glyph keeps its 2:1 texel
     # map and stays sharp instead of resampling at fractional sizes.
     icon_scale = ui_scale
-    compact = settings.use_compact_mode
     # Compact Mode names the framed view in its list button; mid-animation the
     # sweeping viewport frames nothing, so resolve against the animation's
     # target rect instead.
@@ -171,6 +179,7 @@ def draw_node_marks() -> None:
         framed_position=framed_position,
         framed_label=framed_view.label if framed_view is not None else "",
         measure=_measure_text,
+        show_search_bar=bool(getattr(settings, "show_search_bar", False)),
     )
     layout = _compute_layout(
         views=views,
@@ -190,7 +199,7 @@ def draw_node_marks() -> None:
         # nothing), so the panel can never overflow under the sidebar.
         _clear_overlay_state(state)
         return
-    placed = _build_rects(layout, panel_rect[0], panel_rect[1])
+    placed = _build_rects(layout, panel_rect[0], panel_rect[1], search_active=bool(search_query))
 
     # The tree name draws in its own card beside the panel, placed by the dock
     # position, so a name of a different length never shifts the row; a free
@@ -255,7 +264,11 @@ def draw_node_marks() -> None:
             reveal_index=None,
             **layout_kwargs,
         )
-    preview_placed = _build_rects(preview_layout, panel_rect[0], panel_rect[1]) if preview_layout else None
+    preview_placed = (
+        _build_rects(preview_layout, panel_rect[0], panel_rect[1], search_active=bool(search_query))
+        if preview_layout
+        else None
+    )
 
     scroll_x = layout.scroll_x
     scroll_max = layout.scroll_max

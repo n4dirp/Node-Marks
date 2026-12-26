@@ -19,6 +19,7 @@ from ..core.views import (
     _find_framed_position,
     _list_views,
     _listed_full_index,
+    _overlay_search_query,
     _scope_pair,
     _show_view_tree,
     _view_belongs,
@@ -55,7 +56,9 @@ class OverlayActionDispatcher:
         ``_listed_full_index`` before touching the scene collection. Returns
         False when it names no listed view.
         """
-        index = _listed_full_index(context.scene, tree, *self._scope(context, space, area), position)
+        index = _listed_full_index(
+            context.scene, tree, *self._scope(context, space, area), position, self._query(context, area)
+        )
         if index < 0:
             return False
         preferences = get_addon_preferences(context)
@@ -70,7 +73,7 @@ class OverlayActionDispatcher:
         framed view rather than an unrelated sidebar selection. While a
         switch animation runs, the animation's target rect decides.
         """
-        views = _list_views(context.scene, tree, *self._scope(context, space, area))
+        views = _list_views(context.scene, tree, *self._scope(context, space, area), self._query(context, area))
         visible = state.anim_target_rect if state.view_animating else _get_visible_rect(region)
         position = _find_framed_position(views, region, tree, visible)
         if position >= 0:
@@ -120,7 +123,12 @@ class OverlayActionDispatcher:
         A plain click on the tree card focuses the tree: the editor switches
         to it, then frames every node of it.
         """
-        views = _list_views(context.scene, getattr(space, "edit_tree", None), *self._scope(context, space, area))
+        views = _list_views(
+            context.scene,
+            getattr(space, "edit_tree", None),
+            *self._scope(context, space, area),
+            self._query(context, area),
+        )
         if not 0 <= position < len(views):
             return
         if not _show_view_tree(area, space, views[position], context):
@@ -302,9 +310,15 @@ class OverlayActionDispatcher:
         """Return (scope, tree_type) for the current saved-view list scope."""
         return _scope_pair(get_addon_preferences(context), space, area)
 
+    def _query(self, context, area) -> str:
+        """Return the overlay's active search query for *area*, "" when the box hides."""
+        preferences = get_addon_preferences(context)
+        compact = preferences is not None and bool(preferences.settings.use_compact_mode)
+        return _overlay_search_query(preferences, area.as_pointer() if area is not None else None, compact)
+
     def _restore_at(self, context, area, space, region, tree, index: int) -> None:
         """Restore the saved view at *index* in the current list order."""
-        views = _list_views(context.scene, tree, *self._scope(context, space, area))
+        views = _list_views(context.scene, tree, *self._scope(context, space, area), self._query(context, area))
         if 0 <= index < len(views):
             view = views[index]
             # Resolved before the switch: once the editor shows the view's

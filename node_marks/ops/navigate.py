@@ -9,13 +9,16 @@ from __future__ import annotations
 
 import logging
 
+import blf
 import bpy
 from bpy.types import Context, Event, Operator
 
 from .. import __package__ as base_package
+from ..core.constants import FONT_ID, FONT_SIZE, SEARCH_MAX_LENGTH
 from ..core.helpers import (
     _area_and_region_under_mouse,
     _get_visible_rect,
+    _get_widget_scale,
     get_addon_preferences,
     redraw_node_editors,
 )
@@ -34,6 +37,39 @@ from .gestures import (
 from .interaction import _interaction_at
 
 logger = logging.getLogger(base_package)
+
+# Mouse and frame-callback events the focused search box does not capture;
+# they reach the handlers below, where a press outside the pill only blurs.
+_SEARCH_PASSTHROUGH: frozenset[str] = frozenset(
+    {
+        "LEFTMOUSE",
+        "RIGHTMOUSE",
+        "MIDDLEMOUSE",
+        "MOUSEMOVE",
+        "MOUSEPAN",
+        "MOUSEROTATE",
+        "WHEELUPMOUSE",
+        "WHEELDOWNMOUSE",
+        "TIMER",
+        "INBETWEEN_MOUSEMOVE",
+    }
+)
+
+
+def _search_caret_at_x(query: str, click_x: float, text_start_x: float, font_size: int) -> int:
+    """Return the search caret index nearest the click x within *query*.
+
+    Uses the same font and text origin as the pill drawing so the caret lands
+    where the user clicked; an empty query keeps the caret at 0.
+    """
+    if not query:
+        return 0
+    blf.size(FONT_ID, font_size)
+    target = click_x - text_start_x
+    return min(
+        range(len(query) + 1),
+        key=lambda index: abs(blf.dimensions(FONT_ID, query[:index])[0] - target),
+    )
 
 
 def _hit_at(state, mouse_x: float, mouse_y: float):
@@ -95,6 +131,9 @@ class NODEMARKS_OT_navigate(Operator):
     # Area pointer that holds the armed press, so a press the cursor moves
     # out of (into another editor) releases instead of staying lit there.
     _pressed_area_ptr: int | None
+    # Area pointer whose search box holds keyboard focus, so keystrokes stay
+    # with the focused pill instead of reaching the editor.
+    _search_area_ptr: int | None
     _last_cursor: str
     # Last seen viewport rect, so a pan or zoom can tag the sidebar for
     # redraw and keep its current-view icon up to date.
@@ -114,6 +153,7 @@ class NODEMARKS_OT_navigate(Operator):
             if existing_anim is not None:
                 existing_anim._stop_editor_animation(context)
         self._pressed_area_ptr = None
+        self._search_area_ptr = None
         self._last_cursor = ""
         self._last_visible = None
         self._drag = MoveDragController()
@@ -146,6 +186,14 @@ class NODEMARKS_OT_navigate(Operator):
         drag = getattr(self, "_drag", None)
         if drag is not None:
             drag.stop()
+        # The focused search box releases its keyboard capture and I-beam.
+        if getattr(self, "_search_area_ptr", None) is not None:
+            search_state = _area_states.get(self._search_area_ptr)
+            if search_state is not None:
+                search_state.search_focused = False
+                search_state.search_cursor = 0
+            self._release_text_cursor(context)
+            self._search_area_ptr = None
         resize = getattr(self, "_resize", None)
         if resize is not None:
             resize.stop()
@@ -192,9 +240,143 @@ class NODEMARKS_OT_navigate(Operator):
             released = True
         return released
 
+    def _release_text_cursor(self, context: Context) -> None:
+        """Hand the cursor back from the search I-beam and drop the pinned cursor."""
+        window = getattr(context, "window", None)
+        if window is not None and self._last_cursor == "TEXT":
+            window.cursor_modal_set("DEFAULT")
+        self._last_cursor = ""
+
+    def _blur_search(self, context: Context, state) -> None:
+        """Blur the search box, keep its query, and hand the cursor back."""
+        state.search_focused = False
+        state.search_cursor = 0
+        self._search_area_ptr = None
+        self._release_text_cursor(context)
+
+    def _focus_search(self, context: Context, state, area_ptr: int) -> None:
+        """Enter text-input mode: the caret lands at the query end, I-beam cursor."""
+        state.search_focused = True
+        state.search_cursor = len(state.search_query)
+        state.search_esc_armed = False
+        self._search_area_ptr = area_ptr
+        window = getattr(context, "window", None)
+        if window is not None:
+            window.cursor_modal_set("TEXT")
+        self._last_cursor = "TEXT"
+
+    def _search_font_size(self, context: Context) -> int:
+        """Return the search text font size the pill paints at."""
+        preferences = get_addon_preferences(context)
+        widget_scale = _get_widget_scale(preferences.settings if preferences is not None else None)
+        return max(1, int(FONT_SIZE * widget_scale))
+
+    def _clear_armed_search(self, context: Context, event: Event) -> None:
+        """Clear the query a second Esc over the panel armed; the first Esc only blurs."""
+        cleared = False
+        for state in _area_states.values():
+            if state.search_focused or not state.search_esc_armed or not state.search_query:
+                continue
+            if not _rect_contains(state.panel_rect, event.mouse_x, event.mouse_y):
+                continue
+            state.search_query = ""
+            state.search_cursor = 0
+            state.search_esc_armed = False
+            cleared = True
+        if cleared:
+            redraw_node_editors()
+
+    def _handle_search_event(self, context: Context, event: Event, state) -> set[str]:
+        """Handle key input while the search box is focused.
+
+        Every event is swallowed so it never reaches the Node Editor. Enter
+        blurs while keeping the query; the first Esc blurs and arms clearing,
+        so a second Esc over the panel clears the query.
+        """
+        if event.value != "PRESS":
+            return {"RUNNING_MODAL"}
+        query = state.search_query
+        cursor = min(max(state.search_cursor, 0), len(query))
+        key = event.type
+        if key == "ESC":
+            self._blur_search(context, state)
+            state.search_esc_armed = bool(query)
+            redraw_node_editors()
+            return {"RUNNING_MODAL"}
+        if key in ("RET", "NUMPAD_ENTER"):
+            self._blur_search(context, state)
+            state.search_esc_armed = False
+            redraw_node_editors()
+            return {"RUNNING_MODAL"}
+        if key == "LEFT_ARROW":
+            if cursor > 0:
+                state.search_cursor = cursor - 1
+                redraw_node_editors()
+        elif key == "RIGHT_ARROW":
+            if cursor < len(query):
+                state.search_cursor = cursor + 1
+                redraw_node_editors()
+        elif key == "HOME":
+            if cursor != 0:
+                state.search_cursor = 0
+                redraw_node_editors()
+        elif key == "END":
+            if cursor != len(query):
+                state.search_cursor = len(query)
+                redraw_node_editors()
+        elif key in ("BACK_SPACE", "BACKSPACE"):
+            if cursor > 0:
+                state.search_query = query[: cursor - 1] + query[cursor:]
+                state.search_cursor = cursor - 1
+                redraw_node_editors()
+        elif key == "DEL":
+            if cursor < len(query):
+                state.search_query = query[:cursor] + query[cursor + 1 :]
+                redraw_node_editors()
+        else:
+            # The character the OS resolved from the key, not the physical key
+            # name: layouts without a letter enum still type their accents.
+            char = event.unicode or None
+            if char is not None:
+                text = (query[:cursor] + char + query[cursor:])[:SEARCH_MAX_LENGTH]
+                state.search_query = text
+                state.search_cursor = min(len(text), cursor + 1)
+                redraw_node_editors()
+        return {"RUNNING_MODAL"}
+
+    def _handle_search_press(self, context: Context, area, state, hit, mouse_x: float) -> set[str]:
+        """Route a press while the search box is focused; outside presses blur and are swallowed."""
+        if hit is not None and hit.kind is HitKind.SEARCH_CLEAR:
+            state.clear_search()
+            self._release_text_cursor(context)
+            area.tag_redraw()
+            return {"RUNNING_MODAL"}
+        if hit is not None and hit.kind is HitKind.SEARCH:
+            # Clicking the focused pill again moves the caret to the click
+            # position, like a normal text field.
+            state.search_cursor = _search_caret_at_x(
+                state.search_query, mouse_x, state.search_text_start_x, self._search_font_size(context)
+            )
+            area.tag_redraw()
+            return {"RUNNING_MODAL"}
+        self._blur_search(context, state)
+        area.tag_redraw()
+        return {"RUNNING_MODAL"}
+
     def modal(self, context: Context, event: Event) -> set[str]:
         """Dispatch shortcut keys and button clicks; pass everything else through."""
+        # While the search box is focused, keyboard events stay with it so
+        # keystrokes never leak into the Node Editor; mouse and frame callbacks
+        # reach the handlers below, where a press outside the pill only blurs.
+        if self._search_area_ptr is not None:
+            search_state = _area_states.get(self._search_area_ptr)
+            if search_state is None or not search_state.search_focused:
+                self._search_area_ptr = None
+            elif event.type not in _SEARCH_PASSTHROUGH:
+                return self._handle_search_event(context, event, search_state)
         if event.type == "ESC":
+            if event.value == "PRESS" and not event.is_repeat:
+                self._clear_armed_search(context, event)
             return {"RUNNING_MODAL"}
         if event.type == "TIMER":
             if self._anim.editor_anim_active:
@@ -219,7 +401,9 @@ class NODEMARKS_OT_navigate(Operator):
         else:
             area, region = _area_and_region_under_mouse(context, event)
             if area is None or area.type != "NODE_EDITOR":
-                if self._last_cursor and getattr(context, "window", None) is not None:
+                # The focused search box pins the I-beam across the move; only
+                # an idle cursor hands itself back.
+                if self._last_cursor and self._search_area_ptr is None and getattr(context, "window", None) is not None:
                     context.window.cursor_modal_set("DEFAULT")
                     self._last_cursor = ""
                 # The cursor left the Node Editor: drop any press arming so
@@ -229,6 +413,13 @@ class NODEMARKS_OT_navigate(Operator):
                 self._scroll.clear()
                 self._middle.clear()
                 self._reorder.clear()
+                # A press outside every editor blurs the focused search box;
+                # plain moves leave its focus alone.
+                if self._search_area_ptr is not None and event.value == "PRESS":
+                    focused_state = _area_states.get(self._search_area_ptr)
+                    if focused_state is not None:
+                        self._blur_search(context, focused_state)
+                        redraw_node_editors()
                 # Hover, resize, press, and reorder paints go stale with the
                 # cursor: repaint once so the dimmed panel outline and unlit
                 # buttons land instead of lingering in the last frame.
@@ -288,9 +479,32 @@ class NODEMARKS_OT_navigate(Operator):
             self._scroll.clear()
             self._middle.clear()
             self._reorder.clear()
+            if state.search_focused:
+                self._blur_search(context, state)
             for other_state in _area_states.values():
                 other_state.clear_area_paint()
             return {"PASS_THROUGH"}
+
+        # A press while the box is focused stays with the box: inside its pill
+        # it clears the query or moves the caret, anywhere else it blurs and is
+        # swallowed so the editor never acts under it.
+        if (
+            self._search_area_ptr is not None
+            and event.type in ("LEFTMOUSE", "RIGHTMOUSE", "MIDDLEMOUSE")
+            and event.value == "PRESS"
+        ):
+            focused_state = _area_states.get(self._search_area_ptr)
+            if focused_state is None:
+                self._search_area_ptr = None
+            elif self._search_area_ptr == area_ptr:
+                return self._handle_search_press(context, area, state, hit, mouse_x)
+            else:
+                self._blur_search(context, focused_state)
+                redraw_node_editors()
+                return {"RUNNING_MODAL"}
+        # The release of that press never reaches the editor either.
+        if state.search_focused and self._search_area_ptr == area_ptr and event.value == "RELEASE":
+            return {"RUNNING_MODAL"}
 
         if event.type in ("WHEELUPMOUSE", "WHEELDOWNMOUSE") and event.value == "PRESS" and not state.dragging:
             # The wheel over an overflowing strip scrolls it horizontally;
@@ -375,6 +589,16 @@ class NODEMARKS_OT_navigate(Operator):
         if event.type == "LEFTMOUSE" and event.value == "PRESS":
             if hit is None:
                 return {"PASS_THROUGH"}
+            if hit.kind is HitKind.SEARCH:
+                # Clicking the pill focuses the box and puts the caret at the
+                # query end, like a text field.
+                self._focus_search(context, state, area.as_pointer())
+                area.tag_redraw()
+                return {"RUNNING_MODAL"}
+            if hit.kind is HitKind.SEARCH_CLEAR:
+                state.clear_search()
+                area.tag_redraw()
+                return {"RUNNING_MODAL"}
             if hit.kind is HitKind.GRIP and panel_rect is not None:
                 self._update_cursor(context, True)
                 self._drag.begin(context, area, space, region, state, mouse_x, mouse_y)
@@ -563,7 +787,13 @@ class NODEMARKS_OT_navigate(Operator):
             if resize_side != state.resize_side:
                 state.resize_side = resize_side
                 area.tag_redraw()
-            self._update_cursor(context, over_panel, resize_side)
+            if state.search_focused and self._search_area_ptr == area_ptr:
+                # The I-beam stays pinned while the box is focused.
+                if self._last_cursor != "TEXT" and context.window is not None:
+                    context.window.cursor_modal_set("TEXT")
+                    self._last_cursor = "TEXT"
+            else:
+                self._update_cursor(context, over_panel, resize_side)
             # Moves over the panel are consumed (the editor does not track
             # the cursor under the chrome); elsewhere pass.
             if over_panel:

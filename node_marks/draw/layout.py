@@ -24,6 +24,9 @@ from ..core.constants import (
     BUTTON_SIZE,
     BUTTON_TEXT_PADDING,
     FONT_SIZE,
+    SEARCH_BAR_MAX_WIDTH,
+    SEARCH_BAR_MIN_WIDTH,
+    SEARCH_ICON_INSET,
     SUB_LABEL_FONT_SIZE,
     VIEW_BUTTON_GAP,
 )
@@ -37,6 +40,7 @@ from .button_chrome import (
     menu_arrow_slot,
     menu_arrow_tail_slot,
 )
+from .search_bar import _search_clear_rect
 
 Measure = Callable[[str, int], float]
 
@@ -125,6 +129,11 @@ class OverlayLayout:
     menu_w: int
     menu_vertical: bool
     menu_is_current: bool
+    # Search pill slot: width 0 when the box hides (setting off, Compact
+    # Mode, or too little room), the slot carries the pill plus its gap.
+    search_w: int
+    search_slot_w: int
+    icon_scale: float
     panel_w: int
     panel_h: int
     strip_w: int
@@ -149,6 +158,10 @@ class OverlayRects:
     add_rect: Rect
     grip_rect: Rect | None
     icon_rect: Rect | None
+    # Search pill rect and its clear-query button (None when the box hides or
+    # no query narrows the list); the clear button leads the pill in hits.
+    search_rect: Rect | None
+    search_clear_rect: Rect | None
     # Hit targets in priority order (first match wins); see _hit_test.
     hits: tuple[HitEntry, ...]
 
@@ -180,6 +193,7 @@ def _compute_layout(
     show_index_cards: bool = True,
     show_button_labels: bool = True,
     icon_scale: float | None = None,
+    show_search_bar: bool = False,
 ) -> OverlayLayout | None:
     """Return the measured row fitted into *available_w*, or None when nothing fits.
 
@@ -412,6 +426,10 @@ def _compute_layout(
     )
     panel_h = size + 2 * padding
 
+    # Compact Mode shows a single menu button: the search box hides there.
+    search_w = 0
+    search_slot_w = 0
+
     if compact:
         # The list button widens for its label but never past the room the
         # dock leaves: the label truncates to fit, falling back to the
@@ -446,7 +464,23 @@ def _compute_layout(
         strip_gap = button_gap if widths else 0
         placeholder_slot_w = placeholder_w + button_gap if placeholder_w else 0
         list_menu_w = menu_w + button_gap if show_list_menu else 0
-        chrome_w = 2 * padding + trees_slot_w + strip_gap + placeholder_slot_w + list_menu_w + add_w + grip_gap + grip_w
+        # The search slot takes the room the dock leaves past the pinned
+        # chrome, the icon slot, and one button of strip; the pill hides below
+        # its minimum width instead of squeezing the strip away, and clamps
+        # at its maximum width.
+        base_chrome = (
+            2 * padding + trees_slot_w + strip_gap + placeholder_slot_w + list_menu_w + add_w + grip_gap + grip_w
+        )
+        search_w = 0
+        search_slot_w = 0
+        if show_search_bar:
+            required_strip = tab_h if widths else 0
+            room = available_w - base_chrome - icon_slot_w - required_strip
+            min_slot = round(SEARCH_BAR_MIN_WIDTH * widget_scale) + button_gap
+            if room >= min_slot:
+                search_w = min(round(SEARCH_BAR_MAX_WIDTH * widget_scale), room - button_gap)
+                search_slot_w = search_w + button_gap
+        chrome_w = base_chrome + search_slot_w
     fit = _fit_row_width(available_w, chrome_w, icon_slot_w, content_w, tab_h)
     if fit is None:
         return None
@@ -519,6 +553,9 @@ def _compute_layout(
         menu_w=menu_w,
         menu_vertical=menu_vertical,
         menu_is_current=menu_is_current,
+        search_w=search_w,
+        search_slot_w=search_slot_w,
+        icon_scale=icon_eff,
         panel_w=panel_w,
         panel_h=panel_h,
         strip_w=strip_w,
@@ -528,8 +565,12 @@ def _compute_layout(
     )
 
 
-def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float) -> OverlayRects:
-    """Place a fitted *layout* at (*panel_x*, *panel_y*) and return its hit rects."""
+def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_active: bool = False) -> OverlayRects:
+    """Place a fitted *layout* at (*panel_x*, *panel_y*) and return its hit rects.
+
+    *search_active* marks a live search query, so the pill's clear-query
+    button joins the hits ahead of the pill.
+    """
     button_y = panel_y + layout.padding
     # Hidden labels leave the chrome buttons as BUTTON_SIZE squares centered
     # in the row; with labels they fill the row height like the tabs.
@@ -542,6 +583,20 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float) -> Overl
         left_x += layout.trees_slot_w
     icon_rect = (left_x, chrome_y, layout.icon_btn_w, chrome_h) if layout.show_icon else None
     strip_x = left_x + (layout.icon_slot_w if layout.show_icon else 0)
+    # The search pill sits after the scope button on the chrome buttons'
+    # vertical band, so it centers with them as the panel height grows between
+    # modes; the strip starts past its slot.
+    search_rect: Rect | None = None
+    search_clear_rect: Rect | None = None
+    if layout.search_w:
+        search_rect = (float(strip_x), float(chrome_y), float(layout.search_w), float(chrome_h))
+        if search_active:
+            search_clear_rect = _search_clear_rect(
+                search_rect,
+                round(BUTTON_ICON_SIZE * layout.icon_scale),
+                round(SEARCH_ICON_INSET * layout.icon_scale),
+            )
+        strip_x += layout.search_slot_w
     # The empty scope's message sits flush at the strip's start, where the
     # view buttons would sit; it carries no hit target.
     placeholder_rect: Rect | None = None
@@ -586,6 +641,11 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float) -> Overl
         hits.append(HitEntry(HitKind.SCOPE, icon_rect))
     if trees_rect is not None:
         hits.append(HitEntry(HitKind.TREES, trees_rect))
+    # The clear button leads the pill: it sits inside the pill's rect.
+    if search_clear_rect is not None:
+        hits.append(HitEntry(HitKind.SEARCH_CLEAR, search_clear_rect))
+    if search_rect is not None:
+        hits.append(HitEntry(HitKind.SEARCH, search_rect))
     hits.append(HitEntry(HitKind.ADD, add_rect))
     # In the grouped scopes each tree card's band answers above its group's
     # buttons, carrying the run's start and length so its drag lifts the
@@ -615,5 +675,7 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float) -> Overl
         add_rect=add_rect,
         grip_rect=grip_rect,
         icon_rect=icon_rect,
+        search_rect=search_rect,
+        search_clear_rect=search_clear_rect,
         hits=tuple(hits),
     )

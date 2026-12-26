@@ -71,6 +71,7 @@ from .gpu_draw import (
 )
 from .icon_textures import _get_icon_texture
 from .layout import OverlayLayout, OverlayRects, _truncate_label
+from .search_bar import paint_search_bar
 
 _MAX_WIDTH_BOUND_DASH = 4.0
 _MAX_WIDTH_BOUND_GAP = 3.0
@@ -1235,6 +1236,15 @@ def paint_overlay(frame: OverlayPaintFrame) -> None:
     paint_panel(frame)
     paint_strip(frame)
     paint_chrome(frame)
+    if frame.placed.search_rect is not None:
+        paint_search_bar(
+            frame.placed.search_rect,
+            frame.state,
+            frame.theme,
+            frame.widget_scale,
+            frame.icon_scale,
+            frame.ui_scale,
+        )
     paint_add_button(frame)
     paint_move_resize(frame)
     paint_add_content(frame)

@@ -116,6 +116,11 @@ class ButtonTheme:
     regular_text: tuple
     regular_text_selected: tuple
     scroll_item: tuple
+    search_bg: tuple
+    search_bg_selected: tuple
+    search_border: tuple
+    search_text: tuple
+    search_text_selected: tuple
     text_shadow_type: int
     text_shadow_color: tuple
     text_shadow_offset: tuple[int, int]
@@ -145,6 +150,11 @@ def _resolve_button_theme(colors: dict, scale: float) -> ButtonTheme:
         regular_text=colors["regular_text"],
         regular_text_selected=colors["regular_text_selected"],
         scroll_item=colors["scroll_item"],
+        search_bg=colors["search_background"],
+        search_bg_selected=colors["search_background_selected"],
+        search_border=colors["search_outline"],
+        search_text=colors["search_text"],
+        search_text_selected=colors["search_text_selected"],
         text_shadow_type=colors["text_shadow_type"],
         text_shadow_color=colors["text_shadow_color"],
         text_shadow_offset=(
