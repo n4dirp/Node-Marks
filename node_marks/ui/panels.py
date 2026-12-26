@@ -408,7 +408,7 @@ class NODEMARKS_PT_options(_NodeMarksPanel):
         layout.prop(settings, "view_drag_action", text="Drag Action")
 
         col = layout.column(heading="Menus", align=True)
-        col.prop(settings, "show_menu_counts", text="Menu Counts")
+        col.prop(settings, "show_menu_counts", text="Item Counts")
 
         sub = layout.column(heading="Saving", align=True)
         sub.prop(settings, "use_auto_labels", text="Auto Labels")

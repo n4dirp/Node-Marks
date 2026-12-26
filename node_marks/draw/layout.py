@@ -14,7 +14,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from math import floor
 
-from ..core.buttons import _fit_row_width, _group_gaps, _group_spans, _reveal_scroll, _scroll_clamp
+from ..core.buttons import _chip_height, _fit_row_width, _group_gaps, _group_spans, _reveal_scroll, _scroll_clamp
 from ..core.constants import (
     BUTTON_GAP,
     BUTTON_GROUP_GAP,
@@ -23,6 +23,7 @@ from ..core.constants import (
     BUTTON_PADDING,
     BUTTON_SIZE,
     BUTTON_TEXT_PADDING,
+    CHIP_INSET,
     FONT_SIZE,
     SEARCH_BAR_MAX_WIDTH,
     SEARCH_BAR_MIN_WIDTH,
@@ -236,11 +237,18 @@ def _compute_layout(
         chip_texts = ["" for _label in labels]
     chip_gap = round(6 * widget_scale)
     chip_pad = round(3 * widget_scale)
-    chip_widths = [round(measure(text, sub_font_size)) + 2 * chip_pad if text else 0 for text in chip_texts]
+    chip_inset = round(CHIP_INSET * widget_scale)
+    # The chip never narrows below its height, so a single digit stays square.
+    chip_h = _chip_height(tab_h, chip_inset)
+    chip_widths = [
+        max(chip_h, round(measure(text, sub_font_size)) + 2 * chip_pad) if text else 0 for text in chip_texts
+    ]
     widths_list = []
     for spec, chip_text, chip_w in zip(tab_specs, chip_texts, chip_widths):
-        left_w = chip_w + chip_gap if chip_text else 0
-        widths_list.append(max(tab_h, left_w + round(content_width(spec, widget_scale, measure)) + 2 * text_padding))
+        # The chip leads at its inset; the text keeps the text padding beside
+        # the chip and at the trailing edge.
+        left_w = (chip_inset + chip_w + text_padding) if chip_text else text_padding
+        widths_list.append(max(tab_h, left_w + round(content_width(spec, widget_scale, measure)) + text_padding))
     widths = widths_list
     show_grip = bool(show_move_button)
     grip_w = (size if show_button_labels else round(icon_zone)) if show_grip else 0
@@ -374,7 +382,12 @@ def _compute_layout(
         menu_label = menu_raw_label
     elif show_list_menu and show_button_labels and menu_vertical:
         menu_button_text = "Views"
-    menu_chip_w = round(measure(menu_chip_text, sub_font_size)) + 2 * chip_pad if menu_chip_text else 0
+    menu_chip_target = size if show_button_labels else round(icon_zone)
+    menu_chip_w = (
+        max(_chip_height(menu_chip_target, chip_inset), round(measure(menu_chip_text, sub_font_size)) + 2 * chip_pad)
+        if menu_chip_text
+        else 0
+    )
     menu_chip_total = menu_chip_w + (chip_gap if menu_chip_text else 0)
     menu_text_w = 0
     if menu_label:

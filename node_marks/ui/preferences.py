@@ -210,7 +210,7 @@ class NODEMARKS_PG_settings(PropertyGroup):
     show_menu_counts: BoolProperty(
         name="Menu Counts",
         description="Show count values beside tree categories in the tree menu and saved-view counts in the scope menu",
-        default=False,
+        default=True,
     )
 
     show_tree_name: BoolProperty(

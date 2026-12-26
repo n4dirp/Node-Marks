@@ -12,10 +12,11 @@ from math import floor
 
 import gpu
 
-from ..core.buttons import _scroll_thumb_metrics, _span_is_skipped
+from ..core.buttons import _chip_height, _scroll_thumb_metrics, _span_is_skipped
 from ..core.constants import (
     BUTTON_ICON_SIZE,
     BUTTON_LINE_GAP,
+    CHIP_INSET,
     CHROME_SHADOW_COLOR,
     DEFAULT_MAX_WIDGET_WIDTH,
     FONT_ID,
@@ -127,13 +128,15 @@ class OverlayPaintFrame:
     colors: OverlayPaintColors
 
 
-def _chip_metrics(widget_scale: float) -> tuple[float, float]:
+def _chip_metrics(widget_scale: float, target_h: float) -> tuple[float, float]:
     """Return the index chip's height and the label font scale it paints at.
 
     Paint at the exact sublabel size the chip was measured at; the raw ratio
-    loses a pixel at common scales.
+    loses a pixel at common scales. The height leaves the chip inset on both
+    sides of *target_h*, so the chip centers with the same inset above and
+    below inside its button.
     """
-    chip_h = round(SUB_LABEL_FONT_SIZE * widget_scale) + 2 * round(2 * widget_scale)
+    chip_h = _chip_height(target_h, round(CHIP_INSET * widget_scale))
     label_font_size = max(1, int(FONT_SIZE * widget_scale))
     return chip_h, max(1, round(SUB_LABEL_FONT_SIZE * widget_scale)) / label_font_size
 
@@ -156,7 +159,6 @@ def _paint_tab(
     chip_h: float,
     chip_font_scale: float,
     text_padding: int,
-    chip_gap: int,
     theme: ButtonTheme,
     widget_scale: float,
     icon_scale: float,
@@ -173,9 +175,11 @@ def _paint_tab(
         icon_scale,
     )
     x, y, width, height = rect
-    chip_x = x + text_padding
-    label_x = chip_x
+    label_x = x + text_padding
     if chip_text:
+        # The chip leads the button at its inset; the text keeps the text
+        # padding beside it and at the trailing edge.
+        chip_x = x + round(CHIP_INSET * widget_scale)
         # Floor so the chip keeps a constant offset in its button as the panel moves.
         chip_y = floor(y + height / 2 - chip_h / 2)
         chip_radius = max(1.0, theme.radius * 0.9)
@@ -194,7 +198,7 @@ def _paint_tab(
             widget_scale,
             font_scale=chip_font_scale,
         )
-        label_x = chip_x + chip_w + chip_gap
+        label_x = chip_x + chip_w + text_padding
     _draw_button_label(
         (label_x, y, width - (label_x - x) - text_padding, height),
         spec.label,
@@ -259,7 +263,6 @@ def _paint_tab_buttons(
     icon_scale: float,
     chip_texts,
     chip_widths,
-    chip_gap: int,
     text_padding: int,
     hovered_index,
     skip_indices: Sequence[int] = (),
@@ -269,12 +272,12 @@ def _paint_tab_buttons(
     *skip_indices* leaves slots unpainted, opening the gap of a reflowed row
     while the dragged button or group follows the cursor.
     """
-    chip_h, chip_font_scale = _chip_metrics(widget_scale)
     for index, (rect, spec, fill, text, is_current, chip_text, chip_w) in enumerate(
         zip(rects, specs, fills, texts, currents, chip_texts, chip_widths)
     ):
         if index in skip_indices:
             continue
+        chip_h, chip_font_scale = _chip_metrics(widget_scale, rect[3])
         _paint_tab(
             rect,
             spec,
@@ -287,7 +290,6 @@ def _paint_tab_buttons(
             chip_h,
             chip_font_scale,
             text_padding,
-            chip_gap,
             theme,
             widget_scale,
             icon_scale,
@@ -381,7 +383,6 @@ def _paint_dragged_group(
     tab_specs,
     chip_texts,
     chip_widths,
-    chip_gap: int,
     text_padding: int,
     group_label_h: float,
     group_label_gap: int,
@@ -431,7 +432,7 @@ def _paint_dragged_group(
             label_icon=icon,
         )
     drag_fill, drag_text = interaction_colors(True, True, theme, ButtonChrome.TAB)
-    chip_h, chip_font_scale = _chip_metrics(widget_scale)
+    chip_h, chip_font_scale = _chip_metrics(widget_scale, tab_h)
     tab_y = preview_y + group_label_h + group_label_gap
     for offset in range(length):
         index = start + offset
@@ -448,7 +449,6 @@ def _paint_dragged_group(
             chip_h,
             chip_font_scale,
             text_padding,
-            chip_gap,
             theme,
             widget_scale,
             icon_scale,
@@ -704,7 +704,6 @@ def paint_strip(frame: OverlayPaintFrame) -> None:
     tab_specs = layout.tab_specs
     chip_texts = layout.chip_texts
     chip_widths = layout.chip_widths
-    chip_gap = layout.chip_gap
     text_padding = layout.text_padding
 
     # The strip clips to its band with a pixel of slack so strokes and
@@ -790,7 +789,6 @@ def paint_strip(frame: OverlayPaintFrame) -> None:
             icon_scale,
             paint_chip_texts,
             paint_chip_widths,
-            chip_gap,
             text_padding,
             hovered_index,
             button_skip,
@@ -992,7 +990,7 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
             chip_x = menu_rect[0] + layout.padding
             label_x = chip_x
             if layout.menu_chip_text:
-                chip_h, chip_font_scale = _chip_metrics(widget_scale)
+                chip_h, chip_font_scale = _chip_metrics(widget_scale, menu_rect[3])
                 chip_y = floor(menu_rect[1] + menu_rect[3] / 2 - chip_h / 2)
                 chip_fill = _alpha_mul(_contrasting_color(colors.menu_fill, theme.panel_bg), 0.05)
                 _draw_filled_rounded_rect(
@@ -1184,7 +1182,6 @@ def paint_reorder(frame: OverlayPaintFrame) -> None:
                 layout.tab_specs,
                 layout.chip_texts,
                 layout.chip_widths,
-                layout.chip_gap,
                 layout.text_padding,
                 layout.group_label_h,
                 layout.group_label_gap,
@@ -1203,7 +1200,7 @@ def paint_reorder(frame: OverlayPaintFrame) -> None:
                 CHROME_SHADOW_COLOR,
             )
             drag_fill, drag_text = interaction_colors(True, True, theme, ButtonChrome.TAB)
-            chip_h, chip_font_scale = _chip_metrics(widget_scale)
+            chip_h, chip_font_scale = _chip_metrics(widget_scale, source_rect[3])
             _paint_tab(
                 drag_rect,
                 layout.tab_specs[index],
@@ -1216,7 +1213,6 @@ def paint_reorder(frame: OverlayPaintFrame) -> None:
                 chip_h,
                 chip_font_scale,
                 layout.text_padding,
-                layout.chip_gap,
                 theme,
                 widget_scale,
                 icon_scale,

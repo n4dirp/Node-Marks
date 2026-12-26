@@ -7,8 +7,11 @@ BUTTON_SIZE: int = 20
 # Drawn glyph extent for the 32px grip PNG, in ui_scale units.
 BUTTON_ICON_SIZE: int = 16
 BUTTON_PADDING: int = 5
-BUTTON_TEXT_PADDING: int = 5
-BUTTON_GAP: int = 4
+BUTTON_TEXT_PADDING: int = 8
+# Inset between the index chip and its button's left, top, and bottom edges,
+# in interface-scale units.
+CHIP_INSET: int = 3
+BUTTON_GAP: int = 5
 # Gap between consecutive saved-view buttons, kept separate from the chrome
 # gap so the strip's rhythm tunes on its own.
 VIEW_BUTTON_GAP: int = 3

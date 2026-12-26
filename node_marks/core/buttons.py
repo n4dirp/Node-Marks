@@ -8,6 +8,11 @@ resolve the insertion position of a drag-reorder from the cursor X.
 from collections.abc import Sequence
 
 
+def _chip_height(target_h: float, chip_inset: int) -> int:
+    """Return the index chip's height: *target_h* less its inset on both sides."""
+    return round(target_h) - 2 * chip_inset
+
+
 def _insertion_index(mouse_x: float, rects: Sequence[tuple[float, float, float, float]], count: int) -> int:
     """Return the list position the dragged button lands at under the cursor X.
 
