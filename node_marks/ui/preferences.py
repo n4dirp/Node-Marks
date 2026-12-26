@@ -206,7 +206,7 @@ class NODEMARKS_PG_settings(PropertyGroup):
     show_tree_name: BoolProperty(
         name="Tree Name",
         description="Show the shown tree's name in a card beside the overlay widget, clicking it frames every node",
-        default=False,
+        default=True,
         update=_update_redraw,
     )
 
@@ -413,7 +413,7 @@ class NODEMARKS_PG_settings(PropertyGroup):
     use_reserve_context_path_space: BoolProperty(
         name="Reserve Context Path Space",
         description="Keep the overlay panel below the context path breadcrumb",
-        default=True,
+        default=False,
         update=_update_redraw,
     )
 
