@@ -4,6 +4,7 @@
 
 ### Added
 
+- Menu Counts option: tree categories in the tree menu carry a count of the trees they hold, and the scope menu carries a count of the saved views each scope lists
 - Drag Action option for the overlay's saved-view buttons: drag a button to move its view in the list, or switch the editor to each view the drag passes over, with the press framing the view at once; Alt+drag runs the other action
 
 ### Fixed

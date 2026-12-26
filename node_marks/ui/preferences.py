@@ -213,6 +213,12 @@ class NODEMARKS_PG_settings(PropertyGroup):
         default=False,
     )
 
+    show_menu_counts: BoolProperty(
+        name="Menu Counts",
+        description="Show count values beside tree categories in the tree menu and saved-view counts in the scope menu",
+        default=False,
+    )
+
     show_tree_name: BoolProperty(
         name="Tree Name",
         description="Show the shown tree's name in a card beside the overlay widget, clicking it frames every node",

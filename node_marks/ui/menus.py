@@ -21,6 +21,11 @@ from ..core.views import (
 from ..ops.views import _SCOPE_ITEMS, _SHORTCUT_NUMBER_KEYS
 
 
+def _count_label(label: str, count: int, show_counts: bool) -> str:
+    """Return *label* with a ``(count)`` suffix when *show_counts* is on."""
+    return f"{label} ({count})" if show_counts else label
+
+
 class NODEMARKS_MT_actions_menu(Menu):
     bl_label = "Saved View"
 
@@ -96,12 +101,15 @@ class NODEMARKS_MT_scope_menu(Menu):
         space = getattr(context, "space_data", None)
         preferences = get_addon_preferences(context)
         settings = preferences.settings if preferences is not None else None
-        scope, _tree_type = _scope_pair(preferences, space, getattr(context, "area", None))
+        scope, tree_type = _scope_pair(preferences, space, getattr(context, "area", None))
+        show_counts = settings.show_menu_counts if settings is not None else False
+        tree = getattr(space, "edit_tree", None) if space is not None else None
 
         for value, label, _description in _SCOPE_ITEMS:
+            count = len(_list_views(context.scene, tree, value, tree_type)) if show_counts else 0
             item = layout.operator(
                 "nodemarks.set_scope",
-                text=label,
+                text=_count_label(label, count, show_counts),
                 icon="RADIOBUT_ON" if value == scope else "RADIOBUT_OFF",
             )
             item.scope = value
@@ -281,6 +289,7 @@ class NODEMARKS_MT_tree_menu(Menu):
         preferences = get_addon_preferences(context)
         settings = preferences.settings if preferences is not None else None
         use_submenus = settings.use_tree_submenus if settings is not None else True
+        show_counts = settings.show_menu_counts if settings is not None else False
         categories = _tree_categories(_tree_scene_filter(context.scene))
         if not categories:
             layout.label(text="No Node Trees", icon="INFO")
@@ -291,7 +300,7 @@ class NODEMARKS_MT_tree_menu(Menu):
             for _sub_type, _tree_type, label, icon, entries, start in categories:
                 if start > 0:
                     layout.separator()
-                layout.label(text=label, icon=icon)
+                layout.label(text=_count_label(label, len(entries), show_counts), icon=icon)
                 _draw_tree_entries(context, layout, entries, start)
         else:
             # Several categories: a submenu per category, so the top level stays short.
@@ -302,13 +311,13 @@ class NODEMARKS_MT_tree_menu(Menu):
                 if submenu_name is not None:
                     if previous_tree_type is not None and tree_type != previous_tree_type:
                         layout.separator()
-                    layout.menu(submenu_name, text=label, icon=icon)
+                    layout.menu(submenu_name, text=_count_label(label, len(entries), show_counts), icon=icon)
                 else:
                     # A category without a submenu class: list it inline, with the
                     # icon on the label as its header.
                     if start > 0:
                         layout.separator()
-                    layout.label(text=label, icon=icon)
+                    layout.label(text=_count_label(label, len(entries), show_counts), icon=icon)
                     _draw_tree_entries(context, layout, entries, start)
                 previous_tree_type = tree_type
         if settings is not None:
