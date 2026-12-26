@@ -83,11 +83,11 @@ TREE_CHIP_ICON_GAP: int = 4
 # reads as quiet text on the panel rather than a container.
 TREE_CHIP_TEXT_ALPHA: float = 0.7
 
-# Editor-view switch animation: durations scaled like Blender's
-# view2d_smooth_view, with the full duration from the Animation Duration
-# preference.
+# Editor-view switch animation: the 100 fps timer interval, the full switch
+# duration, and the shortest share of it a near view change may take, scaled
+# like Blender's view2d_smooth_view.
 PAN_ANIM_INTERVAL: float = 0.01
-PAN_ANIM_DEFAULT_DURATION: float = 0.12
+PAN_ANIM_DURATION: float = 0.12
 PAN_ANIM_MIN_RATIO: float = 0.75
 
 # Text shadow: theme UI shadow values with outline fallback (see theme.py).

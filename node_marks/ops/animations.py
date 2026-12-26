@@ -14,7 +14,7 @@ import bpy
 from bpy.types import Context
 
 from .. import __package__ as base_package
-from ..core.constants import PAN_ANIM_DEFAULT_DURATION, PAN_ANIM_INTERVAL, PAN_ANIM_MIN_RATIO
+from ..core.constants import PAN_ANIM_DURATION, PAN_ANIM_INTERVAL, PAN_ANIM_MIN_RATIO
 from ..core.helpers import _get_visible_rect, _rect_close, get_addon_preferences
 from ..core.state import _state
 from ..core.views import _apply_view_rect, _correct_editor_view_once
@@ -104,22 +104,14 @@ class AnimationController:
         preferences = get_addon_preferences(context)
         return bool(preferences is not None and preferences.settings.use_animations)
 
-    @staticmethod
-    def _animation_duration(context: Context) -> float:
-        """Return the view-switch animation duration in seconds from preferences."""
-        preferences = get_addon_preferences(context)
-        if preferences is None:
-            return PAN_ANIM_DEFAULT_DURATION
-        return float(preferences.settings.animation_duration)
-
-    def _total_ticks(self, context: Context, fac: float) -> float:
+    def _total_ticks(self, fac: float) -> float:
         """Return the animation duration in timer ticks for magnitude factor *fac*.
 
         Matches Blender's ``view2d_smooth_view`` duration scaling: far view
         changes take the full duration while near changes take fewer ticks,
         never below ``PAN_ANIM_MIN_RATIO`` of the full duration.
         """
-        total = self._animation_duration(context) / PAN_ANIM_INTERVAL
+        total = PAN_ANIM_DURATION / PAN_ANIM_INTERVAL
         return max(min(total * fac, total), total * PAN_ANIM_MIN_RATIO)
 
     @staticmethod
@@ -174,7 +166,7 @@ class AnimationController:
         self.editor_anim_progress = 0.0
         self.editor_anim_start_rect = list(visible)
         self.editor_anim_target_rect = target
-        self.editor_anim_total = self._total_ticks(context, _smooth_view_fac(visible, target))
+        self.editor_anim_total = self._total_ticks(_smooth_view_fac(visible, target))
         self.editor_anim_active = True
         # Freeze the save button's disabled state for this area's draw
         # layer until the animation stops (see _stop_editor_animation),

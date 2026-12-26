@@ -403,11 +403,7 @@ class NODEMARKS_PT_options(_NodeMarksPanel):
             return
         layout = self.layout
 
-        col = layout.column()
-        col.prop(settings, "use_animations", text="Animations")
-        if settings.use_animations:
-            col.prop(settings, "animation_duration", text="Duration")
-
+        layout.prop(settings, "use_animations", text="Animations")
         layout.prop(settings, "view_drag_action", text="Drag Action")
 
         col = layout.column(heading="Menus", align=True)

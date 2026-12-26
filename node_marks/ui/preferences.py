@@ -13,7 +13,6 @@ from ..core.constants import (
     DEFAULT_MAX_WIDGET_WIDTH,
     MIN_MAX_BUTTON_WIDTH,
     MIN_MAX_WIDGET_WIDTH,
-    PAN_ANIM_DEFAULT_DURATION,
     TRACE_LEVEL,
 )
 from ..core.helpers import get_addon_preferences, redraw_node_editors
@@ -138,18 +137,6 @@ class NODEMARKS_PG_settings(PropertyGroup):
         name="Animations",
         description="Animate switching between saved views of the active node tree",
         default=True,
-    )
-
-    animation_duration: FloatProperty(
-        name="Animation Duration",
-        description="Duration of the view switch animation, in seconds",
-        default=PAN_ANIM_DEFAULT_DURATION,
-        min=0.01,
-        max=3.0,
-        soft_min=0.1,
-        soft_max=1.0,
-        precision=2,
-        subtype="TIME_ABSOLUTE",
     )
 
     view_drag_action: EnumProperty(
