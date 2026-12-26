@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Drag Action option for the overlay's saved-view buttons: drag a button to move its view in the list, or switch the editor to each view the drag passes over, with the press framing the view at once; Alt+drag runs the other action
+
 ### Fixed
 
 - Crash when switching between shader and compositor saved views in Blender 4.5

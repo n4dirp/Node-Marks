@@ -41,6 +41,17 @@ def _hit_at(state, mouse_x: float, mouse_y: float):
     return _hit_test(_published_frame(state).hits, mouse_x, mouse_y)
 
 
+def _drag_switches_views(context: Context, alt: bool = False) -> bool:
+    """Return True when this press's drag switches views instead of reordering.
+
+    The Drag Action setting decides the default; *alt* inverts it, so
+    Alt+drag runs the other option.
+    """
+    preferences = get_addon_preferences(context)
+    setting = preferences is not None and preferences.settings.view_drag_action == "SWITCH"
+    return setting != bool(alt)
+
+
 def _clear_other_area_hover(area_ptr: int) -> None:
     """Drop hover and resize state from the Node Editors the cursor has left.
 
@@ -190,10 +201,11 @@ class NODEMARKS_OT_navigate(Operator):
                 self._anim.apply_editor_animation(context)
                 return {"RUNNING_MODAL"}
             return {"PASS_THROUGH"}
-        # A held move, resize, or reorder drag pins the operator to its area:
-        # moves and the release keep arriving with that context even when the
-        # cursor leaves the editor, so drops are never lost.
-        if self._drag.active or self._resize.active or self._reorder.active:
+        # A held move, resize, reorder, or switch-scrub session pins the
+        # operator to its area: moves and the release keep arriving with that
+        # context even when the cursor leaves the editor, so drops are never
+        # lost and a scrub cannot follow into a sibling editor.
+        if self._drag.active or self._resize.active or self._reorder.active or self._reorder.switch:
             if self._drag.active:
                 pinned_controller = self._drag
             elif self._resize.active:
@@ -382,6 +394,8 @@ class NODEMARKS_OT_navigate(Operator):
                 self._pressed_area_ptr = area.as_pointer()
                 area.tag_redraw()
                 return {"RUNNING_MODAL"}
+            # Alt+drag inverts the Drag Action setting for this press.
+            switch = _drag_switches_views(context, event.alt)
             if hit.kind is HitKind.VIEW:
                 index = hit.index
                 if index is not None:
@@ -390,9 +404,14 @@ class NODEMARKS_OT_navigate(Operator):
                         # view instead of restoring it again.
                         self._actions._run_rename_view(context, area, space, region, tree, index)
                         return {"RUNNING_MODAL"}
+                    if switch:
+                        # Switch mode frames the pressed view at once; the held
+                        # drag then scrubs to each button it crosses onto.
+                        self._actions._restore_at(context, area, space, region, tree, index)
                     # Arm the press: a plain release restores the view, and a
                     # drag past the click threshold lifts it for reordering.
-                    self._reorder.begin(area, space, region, index, mouse_x, mouse_y)
+                    # Switch mode has already framed the view above.
+                    self._reorder.begin(area, space, region, index, mouse_x, mouse_y, switch=switch)
                     state.pressed = (HitKind.VIEW, index)
                     self._pressed_area_ptr = area.as_pointer()
                     area.tag_redraw()
@@ -403,7 +422,9 @@ class NODEMARKS_OT_navigate(Operator):
                 # the click threshold lifts the tree's whole run of views,
                 # card and tabs together. A lone group spanning the whole list
                 # has nowhere to land, so its session cancels on the drift.
-                self._reorder.begin(area, space, region, hit.index, mouse_x, mouse_y, length=hit.length, from_card=True)
+                self._reorder.begin(
+                    area, space, region, hit.index, mouse_x, mouse_y, length=hit.length, from_card=True, switch=switch
+                )
                 state.pressed = _target_of(hit)
                 self._pressed_area_ptr = area.as_pointer()
                 area.tag_redraw()
@@ -468,11 +489,14 @@ class NODEMARKS_OT_navigate(Operator):
             self._pressed_area_ptr = None
             if pressed_view is not None:
                 state.pressed = None
+                switch = self._reorder.switch
                 clicked = self._reorder.is_click(mouse_x, mouse_y)
                 self._reorder.clear()
-                if clicked:
+                if clicked and not switch:
                     # A plain click restores the view on release; a release
-                    # that drifted past the click threshold cancels it.
+                    # that drifted past the click threshold cancels it. In
+                    # switch mode the press already framed the view, so the
+                    # release only ends the scrub.
                     self._actions._restore_at(context, area, space, region, tree, pressed_view)
                 area.tag_redraw()
                 return {"RUNNING_MODAL"}
@@ -497,6 +521,11 @@ class NODEMARKS_OT_navigate(Operator):
             return {"PASS_THROUGH"}
 
         if event.type == "MOUSEMOVE":
+            if self._reorder.switch:
+                # The held switch-scrub frames each view button it crosses onto.
+                self._actions._update_switch_drag(context, area, space, region, tree, state, mouse_x, mouse_y)
+                area.tag_redraw()
+                return {"RUNNING_MODAL"}
             if self._reorder.active:
                 self._actions._update_reorder(context, state, mouse_x, mouse_y)
                 area.tag_redraw()

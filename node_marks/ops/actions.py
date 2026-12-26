@@ -13,7 +13,7 @@ import bpy
 from .. import __package__ as base_package
 from ..core.buttons import _group_insertion_index, _insertion_index
 from ..core.helpers import _get_visible_rect, _get_widget_scale, get_addon_preferences
-from ..core.overlay import HitKind, _published_frame, _rect_contains
+from ..core.overlay import HitKind, _hit_test, _published_frame, _rect_contains
 from ..core.views import (
     _apply_view_rect,
     _find_framed_position,
@@ -243,6 +243,28 @@ class OverlayActionDispatcher:
         preferences = get_addon_preferences(context)
         widget_scale = _get_widget_scale(preferences.settings if preferences is not None else None)
         self._scroll.edge_scroll(state, mouse_x, strip_rect[0], strip_rect[0] + strip_rect[2], widget_scale)
+
+    def _update_switch_drag(self, context, area, space, region, tree, state, mouse_x: float, mouse_y: float) -> None:
+        """Frame each view button the held switch-drag crosses onto.
+
+        A button frames once as the drag crosses onto it: moving within the
+        same button frames nothing, so a slow scrub animates between views
+        without re-stepping the one already under the cursor. The lit press
+        and hover follow the crossing, so the framed button and the held
+        button stay the same one instead of lighting two at once.
+        """
+        if self._reorder.index is None:
+            return
+        frame = _published_frame(state)
+        hit = _hit_test(frame.hits, mouse_x, mouse_y)
+        if hit is None or hit.kind is not HitKind.VIEW or hit.index is None:
+            return
+        if hit.index == self._reorder.scrubbed:
+            return
+        self._reorder.mark_scrubbed(hit.index)
+        state.pressed = (HitKind.VIEW, hit.index)
+        state.hovered = (HitKind.VIEW, hit.index)
+        self._restore_at(context, area, space, region, tree, hit.index)
 
     def _finish_reorder(self, context, area, space, region, state, commit: bool) -> None:
         """Commit or cancel the running drag-reorder and clear its state.

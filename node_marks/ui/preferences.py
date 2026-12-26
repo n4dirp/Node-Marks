@@ -152,6 +152,16 @@ class NODEMARKS_PG_settings(PropertyGroup):
         subtype="TIME_ABSOLUTE",
     )
 
+    view_drag_action: EnumProperty(
+        name="Drag Action",
+        description="What dragging a saved-view button in the overlay does; Alt+drag inverts it",
+        items=[
+            ("REORDER", "Reorder", "Move the dragged view button in the list"),
+            ("SWITCH", "Switch", "Switch the editor to each view the drag passes over"),
+        ],
+        default="SWITCH",
+    )
+
     use_auto_labels: BoolProperty(
         name="Auto Labels",
         description="Generate view names dynamically from the nodes visible in the editor",

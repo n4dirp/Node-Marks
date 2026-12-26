@@ -1,10 +1,10 @@
 """Provide the modal operator's gesture controllers.
 
 Each controller owns one gesture's session state — the pinned move drag,
-the strip's wheel/middle-drag scrolling, the drag-reorder, and double-click
-memory — while ``ops/navigate.py`` routes events to them. The pattern follows
-``AnimationController`` in ``ops/animations.py``: the operator feeds events
-in, the controller keeps the gesture state.
+the strip's wheel/middle-drag scrolling, the drag-reorder and switch-scrub,
+and double-click memory — while ``ops/navigate.py`` routes events to them.
+The pattern follows ``AnimationController`` in ``ops/animations.py``: the
+operator feeds events in, the controller keeps the gesture state.
 """
 
 from __future__ import annotations
@@ -481,15 +481,17 @@ class StripScrollController:
 
 
 class ReorderDragController:
-    """Own the saved-view drag-reorder gesture session for one modal operator.
+    """Own the saved-view press session for one modal operator.
 
-    A press on a view button arms the session; a cursor drift past the click
-    threshold turns it into a drag that lifts the button and drops it on
-    another position. A release within the threshold stays a click, which
-    restores the view instead of moving it. A press on a tree card arms the
-    session for the card's run of views, which the drag lifts as one block;
-    *length* carries the run and *from_card* marks the press as the card's,
-    so a single-view card lifts its card too.
+    A press on a view button arms the session. In reorder mode, a cursor
+    drift past the click threshold turns it into a drag that lifts the
+    button and drops it on another position; a release within the threshold
+    stays a click, which restores the view instead of moving it. In switch
+    mode, the press frames its view at once and the held drag switches to
+    each button it crosses onto. A press on a tree card arms the session
+    for the card's run of views, which the drag lifts as one block; *length*
+    carries the run and *from_card* marks the press as the card's, so a
+    single-view card lifts its card too.
     """
 
     __slots__ = (
@@ -501,9 +503,11 @@ class ReorderDragController:
         "_index",
         "_length",
         "_region",
+        "_scrubbed",
         "_space",
         "_start_x",
         "_start_y",
+        "_switch",
     )
 
     def __init__(self) -> None:
@@ -511,7 +515,7 @@ class ReorderDragController:
         self.clear()
 
     def clear(self) -> None:
-        """Forget the armed press and any running drag."""
+        """Forget the armed press, any running drag, and the scrub memory."""
         self._area = None
         self._space = None
         self._region = None
@@ -519,6 +523,8 @@ class ReorderDragController:
         self._active = False
         self._length = 1
         self._from_card = False
+        self._switch = False
+        self._scrubbed = None
         self._start_x = 0.0
         self._start_y = 0.0
         self._grab_dx = 0.0
@@ -535,6 +541,11 @@ class ReorderDragController:
         return self._active
 
     @property
+    def switch(self) -> bool:
+        """Return True while the session scrubs view switches instead of reordering."""
+        return self._switch
+
+    @property
     def index(self) -> int | None:
         """Return the armed view button's listed position, or None."""
         return self._index
@@ -549,6 +560,15 @@ class ReorderDragController:
         """Return True when the armed press landed on a tree card."""
         return self._from_card
 
+    @property
+    def scrubbed(self) -> int | None:
+        """Return the last view position the switch-scrub framed, or None."""
+        return self._scrubbed
+
+    def mark_scrubbed(self, index: int) -> None:
+        """Remember *index* as the view the switch-scrub last framed."""
+        self._scrubbed = index
+
     def begin(
         self,
         area,
@@ -559,12 +579,16 @@ class ReorderDragController:
         mouse_y: float,
         length: int = 1,
         from_card: bool = False,
+        switch: bool = False,
     ) -> None:
         """Arm the press on the view at *index*, pinned to this area.
 
         *length* is the run a tree card's press lifts; one view stays a
         plain button drag. *from_card* marks the press as the card's, so the
-        drag lifts the card over its run even for a single view.
+        drag lifts the card over its run even for a single view. *switch*
+        turns the session into a switch-scrub: the press frames *index* at
+        once, and the held drag switches to each button it crosses onto
+        instead of lifting the button for a reorder.
         """
         self._area = area
         self._space = space
@@ -573,6 +597,10 @@ class ReorderDragController:
         self._active = False
         self._length = max(1, length)
         self._from_card = from_card
+        self._switch = switch
+        # A view press already framed its view, so the scrub skips it until
+        # the cursor crosses onto another button; a card press frames no view.
+        self._scrubbed = index if switch and not from_card else None
         self._start_x = mouse_x
         self._start_y = mouse_y
 

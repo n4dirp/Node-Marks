@@ -408,6 +408,8 @@ class NODEMARKS_PT_options(_NodeMarksPanel):
         if settings.use_animations:
             col.prop(settings, "animation_duration", text="Duration")
 
+        layout.prop(settings, "view_drag_action", text="Drag Action")
+
         sub = layout.column(heading="Saving", align=True)
         sub.prop(settings, "use_auto_labels", text="Auto Labels")
         sub.prop(settings, "use_rename_after_save", text="Rename after Save")
