@@ -195,6 +195,7 @@ def _compute_layout(
     show_button_labels: bool = True,
     icon_scale: float | None = None,
     show_search_bar: bool = False,
+    search_no_match: bool = False,
 ) -> OverlayLayout | None:
     """Return the measured row fitted into *available_w*, or None when nothing fits.
 
@@ -416,7 +417,10 @@ def _compute_layout(
     placeholder_label = ""
     placeholder_sublabel = ""
     if not compact and not views:
-        if scope != "TREE" and show_button_labels:
+        if search_no_match:
+            # The scope lists views but the search matches none: say so.
+            placeholder_label = "No Matches"
+        elif scope != "TREE" and show_button_labels:
             placeholder_label, placeholder_sublabel = "No", "Views"
         else:
             placeholder_label = ""

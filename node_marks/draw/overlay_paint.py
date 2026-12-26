@@ -110,6 +110,7 @@ class OverlayPaintFrame:
     region: object
     tree: object
     views: list
+    scope_view_present: bool
     state: AreaState
     layout: OverlayLayout
     placed: OverlayRects
@@ -838,7 +839,6 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
     theme = frame.theme
     widget_scale = frame.widget_scale
     icon_scale = frame.icon_scale
-    views = frame.views
     compact = frame.compact
 
     if layout.show_icon and layout.scope_spec is not None:
@@ -947,9 +947,10 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
     if menu_rect is not None and not compact:
         # An empty scope leaves the button nothing to list: it washes out
         # like the disabled save button over the panel backdrop, but the
-        # press still opens the menu's "No Saved Views" message.
+        # press still opens the menu's "No Saved Views" message. A filtered
+        # list still has views to show, so the button stays lit.
         list_fill, list_text = colors.menu_fill, colors.menu_text
-        if not views:
+        if not frame.scope_view_present:
             list_fill = _alpha_mul(list_fill, 0.5)
             list_text = _alpha_mul(list_text, 0.5)
         paint_button(
@@ -974,7 +975,7 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
         # like the disabled non-compact list button over the panel backdrop,
         # but the press still opens the menu's "No Saved Views" message.
         menu_fill, menu_text = colors.menu_fill, colors.menu_text
-        if not views:
+        if not frame.scope_view_present:
             menu_fill = _alpha_mul(menu_fill, 0.5)
             menu_text = _alpha_mul(menu_text, 0.5)
         paint_button(

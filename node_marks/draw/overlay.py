@@ -41,6 +41,7 @@ from ..core.views import (
     _scope_pair,
     _tree_is_storable,
     _tree_label,
+    _view_matches_query,
     _view_tree,
 )
 from .button_chrome import (
@@ -131,14 +132,19 @@ def draw_node_marks() -> None:
     tree_label = _tree_label(tree)
     tree_pinned = bool(getattr(space, "pin", False))
     compact = settings.use_compact_mode
-    # The search query narrows the listed views under the scope; a hidden box
-    # (setting off, Compact Mode) leaves it dormant and drops its focus so the
-    # I-beam never outlives the pill.
+    scope_views = _list_views(scene, tree, scope, tree_type)
     search_query = _overlay_search_query(preferences, area.as_pointer() if area else None, compact)
-    if not search_query and state.search_focused and (compact or not getattr(settings, "show_search_bar", False)):
+    # The box hides in Compact Mode, when the Search Bar setting is off, or
+    # when the scope lists no views to filter; a dormant query filters nothing
+    # and its focus drops so the I-beam never outlives the pill.
+    search_shown = bool(getattr(settings, "show_search_bar", False)) and not compact and bool(scope_views)
+    if not search_shown and state.search_focused:
         state.search_focused = False
         state.search_esc_armed = False
-    views = _list_views(scene, tree, scope, tree_type, search_query)
+    if search_query:
+        views = tuple(view for view in scope_views if _view_matches_query(view, search_query))
+    else:
+        views = scope_views
     ui_scale = _get_ui_scale()
     widget_scale = _get_widget_scale(settings, ui_scale)
     # One visible-rect read per frame: the current-view checks below
@@ -179,7 +185,8 @@ def draw_node_marks() -> None:
         framed_position=framed_position,
         framed_label=framed_view.label if framed_view is not None else "",
         measure=_measure_text,
-        show_search_bar=bool(getattr(settings, "show_search_bar", False)),
+        show_search_bar=search_shown,
+        search_no_match=bool(search_query) and bool(scope_views) and not views,
     )
     layout = _compute_layout(
         views=views,
@@ -398,6 +405,7 @@ def draw_node_marks() -> None:
         region=region,
         tree=tree,
         views=views,
+        scope_view_present=bool(scope_views),
         state=state,
         layout=layout,
         placed=placed,
