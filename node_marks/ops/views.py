@@ -196,7 +196,7 @@ def _restore_view(context, area, space, region, view) -> bool:
     # Resolved before the switch: once the editor shows the view's tree,
     # every restore looks same-tree.
     same_tree = _view_belongs(view, getattr(space, "edit_tree", None))
-    if not _show_view_tree(area, space, view):
+    if not _show_view_tree(area, space, view, context):
         return False
     target = _view_target_rect(view, region)
     if target is None:
@@ -1002,7 +1002,7 @@ class NODEMARKS_OT_show_tree(Operator):
         entries = _tree_entries(_tree_scene_filter(context.scene))
         if space is None or not 0 <= self.position < len(entries):
             return {"CANCELLED"}
-        if not _show_tree(area, space, entries[self.position][1]):
+        if not _show_tree(area, space, entries[self.position][1], context):
             return {"CANCELLED"}
         logger.debug("show tree: %s", entries[self.position][1].name)
         redraw_node_editors()

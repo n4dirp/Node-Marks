@@ -123,7 +123,7 @@ class OverlayActionDispatcher:
         views = _list_views(context.scene, getattr(space, "edit_tree", None), *self._scope(context, space, area))
         if not 0 <= position < len(views):
             return
-        if not _show_view_tree(area, space, views[position]):
+        if not _show_view_tree(area, space, views[position], context):
             return
         _call_editor_op(context, area, space, region, lambda: bpy.ops.node.view_all(), "tree card view_all")
 
@@ -288,7 +288,7 @@ class OverlayActionDispatcher:
             # Resolved before the switch: once the editor shows the view's
             # tree, every restore looks same-tree.
             same_tree = _view_belongs(view, tree)
-            if not _show_view_tree(area, space, view):
+            if not _show_view_tree(area, space, view, context):
                 return
             self._select_listed_view(context, area, space, tree, index)
             self._switch_to_view(context, area, space, region, _view_target_rect(view, region), same_tree)

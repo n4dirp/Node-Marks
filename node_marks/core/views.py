@@ -25,6 +25,7 @@ from .helpers import (
     _rect_close,
     _rect_size,
     _rect_size_ratio,
+    _window_region,
     get_addon_preferences,
 )
 from .labels import (
@@ -134,10 +135,14 @@ def _tree_subtype(tree):
     but no world or light tree. Geometry node trees subtype by their asset
     trait instead, as a modifier or a tool; a tree carrying both traits
     counts as a modifier. Other standalone trees subtype by tree type alone,
-    like the Same Type scope.
+    like the Same Type scope. Compositor trees also subtype by tree type
+    alone, even when embedded in a scene as in Blender 4.5 and earlier, so
+    they group with standalone compositor groups.
     """
     if tree is None:
         return None
+    if tree.bl_idname == "CompositorNodeTree":
+        return ("TREE", tree.bl_idname)
     owner_type = _owner_type_key(_tree_owner(tree))
     if owner_type:
         return ("OWNER", owner_type)
@@ -782,7 +787,10 @@ def _scene_tree_pointers(scene):
         pending.append(tree)
 
     add(getattr(scene.world, "node_tree", None))
+    # Blender 4.5 and earlier embed the compositor tree in the scene;
+    # from 5.0 the scene references a standalone compositor group instead.
     add(getattr(scene, "compositing_node_group", None))
+    add(getattr(scene, "node_tree", None))
     for obj in scene.objects:
         materials = getattr(obj.data, "materials", None)
         if materials:
@@ -817,7 +825,10 @@ def _tree_groups(scene=None):
     scene reaches are kept.
     """
     collected = []
-    for id_type in ("MATERIAL", "WORLD", "LIGHT", "TEXTURE"):
+    # Scenes contribute their embedded compositor tree on Blender 4.5 and
+    # earlier; on 5.0+ scenes have no ``node_tree`` and their compositor
+    # group arrives through ``node_groups`` below instead.
+    for id_type in ("MATERIAL", "WORLD", "LIGHT", "SCENE", "TEXTURE"):
         collection = _owner_collection(id_type)
         if collection is None:
             continue
@@ -1130,40 +1141,72 @@ def _correct_editor_view_once(context, area, space, region, desired) -> None:
         pass
 
 
-def _show_tree(area, space, tree) -> bool:
+def _repair_embedded_compositor_id(context, area, space, tree) -> None:
+    """Restore the editor's owner ID after showing an embedded compositor tree.
+
+    Assigning ``space.node_tree`` clears the editor's ID, and a pinned editor
+    never re-resolves it from context. Before Blender 5.0 the node editor's
+    refresh casts that ID to a Scene for compositor trees without a null
+    check, so the cleared ID crashes the next refresh. Reassigning the same
+    tree unpinned under a context override for the owning scene lets the
+    editor's own context resolution restore the ID, then pinning again keeps
+    the tree shown. Standalone compositor groups (Blender 5.0+) embed no ID
+    and need no repair.
+    """
+    if tree.bl_idname != "CompositorNodeTree" or not _is_embedded_tree(tree):
+        return
+    owner = _tree_owner(tree)
+    if owner is None or _owner_type_key(owner) != "SCENE":
+        return
+    ctx = context if context is not None else bpy.context
+    override = {"area": area, "space_data": space, "scene": owner}
+    region = _window_region(area)
+    if region is not None:
+        override["region"] = region
+    try:
+        with ctx.temp_override(**override):
+            space.pin = False
+            space.node_tree = tree
+            space.pin = True
+    except (RuntimeError, TypeError) as error:
+        logger.debug("embedded compositor ID repair failed: %s", error)
+
+
+def _show_tree(area, space, tree, context=None) -> bool:
     """Point the Node Editor at *tree* without touching any ID data.
 
     Return False when *tree* is missing or the editor does not offer its
-    tree type.
+    tree type. *context* enables the embedded-compositor ID repair.
     """
     if tree is None or space is None:
         return False
     current = getattr(space, "edit_tree", None)
+    already_shown = False
     if current is not None:
         try:
             already_shown = current.as_pointer() == tree.as_pointer()
         except (AttributeError, ReferenceError):
             already_shown = False
-        if already_shown:
-            return True
-    target_type = tree.bl_idname
-    if target_type != space.tree_type:
-        offered = {item.identifier for item in space.bl_rna.properties["tree_type"].enum_items}
-        if target_type not in offered:
-            return False
-        space.tree_type = target_type
-    # The Node Editor follows the active object's material tree unless it is
-    # pinned, so a tree switched in from an operator would snap back to it.
-    # Pin before assigning: the node_tree setter's update callback
-    # re-resolves the tree from context unless the editor is pinned.
-    space.pin = True
-    space.node_tree = tree
+    if not already_shown:
+        target_type = tree.bl_idname
+        if target_type != space.tree_type:
+            offered = {item.identifier for item in space.bl_rna.properties["tree_type"].enum_items}
+            if target_type not in offered:
+                return False
+            space.tree_type = target_type
+        # The Node Editor follows the active object's material tree unless it is
+        # pinned, so a tree switched in from an operator would snap back to it.
+        # Pin before assigning: the node_tree setter's update callback
+        # re-resolves the tree from context unless the editor is pinned.
+        space.pin = True
+        space.node_tree = tree
+    _repair_embedded_compositor_id(context, area, space, tree)
     if area is not None:
         area.tag_redraw()
     return True
 
 
-def _show_view_tree(area, space, view) -> bool:
+def _show_view_tree(area, space, view, context=None) -> bool:
     """Point the Node Editor at *view*'s tree without touching any ID data.
 
     Return False when the view's tree no longer exists or the editor does
@@ -1172,7 +1215,7 @@ def _show_view_tree(area, space, view) -> bool:
     tree = _view_tree(view)
     if tree is None:
         return False
-    return _show_tree(area, space, tree)
+    return _show_tree(area, space, tree, context)
 
 
 def _apply_view_rect(context, area, space, region, rect) -> bool:
