@@ -78,22 +78,26 @@ def _all_views(scene):
     return getattr(scene, "node_marks", ())
 
 
+def _owner_tree(owner):
+    """Return the node tree *owner* carries, or None.
+
+    Scenes carry their compositor tree as ``node_tree`` before Blender 5.0
+    and as ``compositing_node_group`` from 5.0, when the tree became a
+    standalone group; other owners always use ``node_tree``.
+    """
+    if owner is None:
+        return None
+    tree = getattr(owner, "node_tree", None)
+    if tree is not None:
+        return tree
+    return getattr(owner, "compositing_node_group", None)
+
+
 def _view_belongs(view, tree) -> bool:
-    """Return True when *view* was saved for *tree* (by owner ID for embedded trees)."""
+    """Return True when *view* was saved for *tree*."""
     if view is None or tree is None:
         return False
-    if _is_embedded_tree(tree):
-        owner = _tree_owner(tree)
-        if owner is None:
-            return False
-        ref = _resolve_owner(view)
-        if ref is None:
-            return False
-        try:
-            return ref.as_pointer() == owner.as_pointer()
-        except (AttributeError, ReferenceError):
-            return False
-    ref = _resolve_tree(view)
+    ref = _view_tree(view)
     if ref is None:
         return False
     try:
@@ -117,7 +121,7 @@ def _view_tree(view):
         owner = _resolve_owner(view)
         if owner is None:
             return None
-        return getattr(owner, "node_tree", None)
+        return _owner_tree(owner)
     return _resolve_tree(view)
 
 
@@ -664,7 +668,7 @@ def _tree_owner(tree):
         if collection is None:
             continue
         for item in collection:
-            node_tree = getattr(item, "node_tree", None)
+            node_tree = _owner_tree(item)
             if node_tree is not None and node_tree.as_pointer() == tree_ptr:
                 _embedded_owner_cache[tree_ptr] = (item.as_pointer(), id_type, item.name)
                 return item
@@ -787,10 +791,7 @@ def _scene_tree_pointers(scene):
         pending.append(tree)
 
     add(getattr(scene.world, "node_tree", None))
-    # Blender 4.5 and earlier embed the compositor tree in the scene;
-    # from 5.0 the scene references a standalone compositor group instead.
-    add(getattr(scene, "compositing_node_group", None))
-    add(getattr(scene, "node_tree", None))
+    add(_owner_tree(scene))
     for obj in scene.objects:
         materials = getattr(obj.data, "materials", None)
         if materials:
@@ -1113,6 +1114,42 @@ def _view_zoom_factors(region, visible) -> tuple[float, float]:
     return region.width / visible_w, region.height / visible_h
 
 
+def _zoom_editor_toward_ratio(region, current, ratio: float) -> None:
+    """Scale the editor view by *ratio* about its current center, in one step.
+
+    Blender 5.0 and earlier ignore the ``zoomfacx``/``zoomfacy`` passed to
+    ``view2d.zoom_in``/``zoom_out`` (fixed upstream in 5.1), always stepping
+    by a fixed factor instead, so a proportional step cannot land on the
+    target size there. ``zoom_border`` sets the viewed rect directly in
+    every version; scaling the current rect keeps its aspect, which the
+    view validation then leaves alone.
+    """
+    view_to_region = getattr(getattr(region, "view2d", None), "view_to_region", None)
+    if view_to_region is None:
+        return
+    step = min(max(ratio, 0.2), 5.0)
+    center_x = (current[0] + current[2]) / 2.0
+    center_y = (current[1] + current[3]) / 2.0
+    half_w, half_h = _rect_size(current)
+    half_w *= step / 2.0
+    half_h *= step / 2.0
+    # Visible rects count tree units divided by the UI scale; the border
+    # operator takes region pixels, which map to unscaled tree units.
+    ui_scale = _get_ui_scale()
+    lower = view_to_region((center_x - half_w) * ui_scale, (center_y - half_h) * ui_scale, clip=False)
+    upper = view_to_region((center_x + half_w) * ui_scale, (center_y + half_h) * ui_scale, clip=False)
+    if lower is None or upper is None or upper[0] <= lower[0] or upper[1] <= lower[1]:
+        return
+    bpy.ops.view2d.zoom_border(
+        xmin=lower[0],
+        ymin=lower[1],
+        xmax=upper[0],
+        ymax=upper[1],
+        zoom_out=False,
+        wait_for_input=False,
+    )
+
+
 def _correct_editor_view_once(context, area, space, region, desired) -> None:
     """Nudge the editor view2d one monotonic step toward *desired*."""
     current = _get_visible_rect(region)
@@ -1121,12 +1158,8 @@ def _correct_editor_view_once(context, area, space, region, desired) -> None:
     ratio = _rect_size_ratio(current, desired)
     try:
         with context.temp_override(area=area, region=region, space_data=space):
-            if ratio < 1.0 - RECT_CLOSE_TOLERANCE:
-                fac = min((1.0 - ratio) / 2.0, 0.4)
-                bpy.ops.view2d.zoom_in(zoomfacx=fac, zoomfacy=fac)
-            elif ratio > 1.0 + RECT_CLOSE_TOLERANCE:
-                fac = max((1.0 / ratio - 1.0) / 2.0, -0.4)
-                bpy.ops.view2d.zoom_out(zoomfacx=fac, zoomfacy=fac)
+            if ratio < 1.0 - RECT_CLOSE_TOLERANCE or ratio > 1.0 + RECT_CLOSE_TOLERANCE:
+                _zoom_editor_toward_ratio(region, current, ratio)
             current = _get_visible_rect(region)
             if not current:
                 return
@@ -1226,10 +1259,17 @@ def _apply_view_rect(context, area, space, region, rect) -> bool:
     width, height = _rect_size(target)
     if width <= 0 or height <= 0 or target[2] <= target[0] or target[3] <= target[1]:
         return False
+    previous = None
     for _ in range(100):
         visible = _get_visible_rect(region)
         if not visible or _rect_close(visible, target, region):
             return visible is not None
+        if visible == previous:
+            # A correction step left the viewport unchanged (pixel-quantized
+            # border, or a target size past Blender's zoom limits), so
+            # further steps cannot land closer.
+            break
+        previous = visible
         _correct_editor_view_once(context, area, space, region, target)
     visible = _get_visible_rect(region)
     return visible is not None and _rect_close(visible, target, region)
