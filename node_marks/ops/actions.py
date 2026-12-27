@@ -108,6 +108,13 @@ class OverlayActionDispatcher:
         """Run the sidebar Save Current View operator for this editor."""
         _call_editor_op(context, area, space, region, lambda: bpy.ops.nodemarks.save_view(), "save_view button")
 
+    def _toggle_compact_mode(self, context) -> None:
+        """Flip Compact Mode in the settings the toggle button names."""
+        preferences = get_addon_preferences(context)
+        if preferences is not None:
+            settings = preferences.settings
+            settings.use_compact_mode = not settings.use_compact_mode
+
     def _focus_tree(self, context, area, space, region, tree) -> None:
         """Frame every node of the tree the editor shows, eased like a restore.
 

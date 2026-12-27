@@ -17,6 +17,8 @@ from .. import __package__ as base_package
 logger = logging.getLogger(base_package)
 
 GRIP_FILE = "blender_icon_grip.png"
+FULLSCREEN_ENTER_FILE = "blender_icon_fullscreen_enter.png"
+FULLSCREEN_EXIT_FILE = "blender_icon_fullscreen_exit.png"
 ADD_FILE = "blender_icon_add.png"
 SEARCH_FILE = "blender_icon_viewzoom.png"
 CLEAR_FILE = "blender_icon_x.png"
@@ -37,6 +39,8 @@ MODE_LIGHT_FILE = "blender_icon_light_data.png"
 ICON_FILES = {
     "add": ADD_FILE,
     "grip": GRIP_FILE,
+    "fullscreen_enter": FULLSCREEN_ENTER_FILE,
+    "fullscreen_exit": FULLSCREEN_EXIT_FILE,
     "search": SEARCH_FILE,
     "clear": CLEAR_FILE,
     "downarrow": DOWN_ARROW_FILE,

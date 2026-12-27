@@ -24,12 +24,14 @@ class HitKind(StrEnum):
     beside the panel; its release click frames every node of the tree.
     ``SEARCH`` is the search pill and ``SEARCH_CLEAR`` its clear-query
     button; the clear button sits inside the pill, so its entry leads the
-    pill's in the priority order.
+    pill's in the priority order. ``COMPACT_TOGGLE`` is the button before
+    the grip; its release click toggles Compact Mode.
     """
 
     VIEW = "view"
     GROUP = "group"
     GRIP = "grip"
+    COMPACT_TOGGLE = "compact_toggle"
     ADD = "add"
     SCOPE = "scope"
     TREES = "trees"

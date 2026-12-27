@@ -613,7 +613,14 @@ class NODEMARKS_OT_navigate(Operator):
                 self._resize.begin(context, area, space, region, state, resize_side, mouse_x)
                 area.tag_redraw()
                 return {"RUNNING_MODAL"}
-            if hit.kind in (HitKind.MENU, HitKind.SCOPE, HitKind.TREES, HitKind.ADD, HitKind.TREE_CARD):
+            if hit.kind in (
+                HitKind.MENU,
+                HitKind.SCOPE,
+                HitKind.TREES,
+                HitKind.ADD,
+                HitKind.COMPACT_TOGGLE,
+                HitKind.TREE_CARD,
+            ):
                 state.pressed = _target_of(hit)
                 self._pressed_area_ptr = area.as_pointer()
                 area.tag_redraw()
@@ -677,6 +684,8 @@ class NODEMARKS_OT_navigate(Operator):
                         self._actions._open_menu(context, area, space, region, "NODEMARKS_MT_view_list", "view list")
                     elif pressed[0] is HitKind.ADD:
                         self._actions._run_save_view(context, area, space, region)
+                    elif pressed[0] is HitKind.COMPACT_TOGGLE:
+                        self._actions._toggle_compact_mode(context)
                     elif pressed[0] is HitKind.SCOPE:
                         self._actions._open_menu(context, area, space, region, "NODEMARKS_MT_scope_menu", "scope menu")
                     elif pressed[0] is HitKind.TREES:

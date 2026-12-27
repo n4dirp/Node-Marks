@@ -179,6 +179,9 @@ def draw_node_marks() -> None:
         show_scope_button=bool(settings.show_scope_button),
         show_move_button=bool(settings.show_move_button),
         scope_icon_available=_get_icon_texture("scope") is not None,
+        show_compact_button=(
+            _get_icon_texture("fullscreen_enter") is not None and _get_icon_texture("fullscreen_exit") is not None
+        ),
         icon_scale=icon_scale,
         show_trees_button=bool(settings.show_trees_button),
         show_index_cards=bool(settings.show_index_cards),
@@ -381,6 +384,12 @@ def draw_node_marks() -> None:
     add_fill, add_text = interaction_colors(
         state.pressed == (HitKind.ADD, None), state.hovered == (HitKind.ADD, None), theme, ButtonChrome.TOOL
     )
+    compact_fill, compact_text = interaction_colors(
+        state.pressed == (HitKind.COMPACT_TOGGLE, None),
+        state.hovered == (HitKind.COMPACT_TOGGLE, None),
+        theme,
+        ButtonChrome.TOOL,
+    )
     # Dim while the editor frames a saved view: saving again would only
     # duplicate it, and the press still runs the operator. Frozen across a
     # view-switch animation so the sweeping viewport does not flash it.
@@ -411,6 +420,8 @@ def draw_node_marks() -> None:
         add_fill=add_fill,
         add_text=add_text,
         add_disabled=add_disabled,
+        compact_fill=compact_fill,
+        compact_text=compact_text,
     )
     frame = OverlayPaintFrame(
         settings=settings,

@@ -110,6 +110,9 @@ class OverlayLayout:
     placeholder_w: int
     grip_w: int
     grip_gap: int
+    compact_w: int
+    compact_gap: int
+    compact_sep_w: int
     icon_slot_w: int
     icon_btn_w: int
     icon_zone: float
@@ -162,6 +165,7 @@ class OverlayRects:
     placeholder_rect: Rect | None
     add_rect: Rect
     grip_rect: Rect | None
+    compact_rect: Rect | None
     icon_rect: Rect | None
     # Search pill rect and its clear-query button (None when the box hides or
     # no query narrows the list); the clear button leads the pill in hits.
@@ -214,6 +218,7 @@ def _compute_layout(
     show_search_bar: bool = False,
     search_no_match: bool = False,
     tree_labels: Sequence[str] = (),
+    show_compact_button: bool = True,
 ) -> OverlayLayout | None:
     """Return the measured row fitted into *available_w*, or None when nothing fits.
 
@@ -275,6 +280,11 @@ def _compute_layout(
     button_gap = round(BUTTON_GAP * widget_scale)
     view_gap = round(VIEW_BUTTON_GAP * widget_scale)
     grip_gap = button_gap if show_grip else 0
+    # The Compact Mode toggle sits before the grip, sized like it, with a
+    # separator in the gap before it like the tree explorer's.
+    compact_w = (size if show_button_labels else round(icon_zone)) if show_compact_button else 0
+    compact_sep_w = max(1, round(widget_scale)) if show_compact_button else 0
+    compact_gap = button_gap + compact_sep_w + button_gap if show_compact_button else 0
     # Outside This Tree, same-tree neighbors pull closer so the wider gap
     # marks a change of tree.
     gaps: list[int] = []
@@ -488,7 +498,9 @@ def _compute_layout(
         # dock leaves: the label truncates to fit, falling back to the
         # icon-only square when even that does not fit.
         if menu_label:
-            base_chrome_w = 2 * padding + size + trees_slot_w + button_gap + add_w + grip_gap + grip_w
+            base_chrome_w = (
+                2 * padding + size + trees_slot_w + button_gap + add_w + compact_gap + compact_w + grip_gap + grip_w
+            )
             room_w = available_w - icon_slot_w - (base_chrome_w - size)
             if room_w < menu_w:
                 text_budget = room_w - menu_arrow_slot(widget_scale) - padding - menu_chip_total
@@ -506,7 +518,9 @@ def _compute_layout(
                             )
                         )
                         menu_w = padding + menu_chip_total + menu_text_w + menu_arrow_slot(widget_scale)
-        chrome_w = 2 * padding + menu_w + trees_slot_w + button_gap + add_w + grip_gap + grip_w
+        chrome_w = (
+            2 * padding + menu_w + trees_slot_w + button_gap + add_w + compact_gap + compact_w + grip_gap + grip_w
+        )
         content_w = 0
     else:
         content_w = sum(widths) + sum(gaps)
@@ -522,7 +536,16 @@ def _compute_layout(
         # its minimum width instead of squeezing the strip away, and clamps
         # at its maximum width.
         base_chrome = (
-            2 * padding + trees_slot_w + strip_gap + placeholder_slot_w + list_menu_w + add_w + grip_gap + grip_w
+            2 * padding
+            + trees_slot_w
+            + strip_gap
+            + placeholder_slot_w
+            + list_menu_w
+            + add_w
+            + compact_gap
+            + compact_w
+            + grip_gap
+            + grip_w
         )
         search_w = 0
         search_slot_w = 0
@@ -582,6 +605,9 @@ def _compute_layout(
         placeholder_w=placeholder_w,
         grip_w=grip_w,
         grip_gap=grip_gap,
+        compact_w=compact_w,
+        compact_gap=compact_gap,
+        compact_sep_w=compact_sep_w,
         icon_slot_w=icon_slot_w,
         icon_btn_w=icon_btn_w,
         icon_zone=icon_zone,
@@ -656,7 +682,11 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
     if layout.placeholder_w:
         placeholder_rect = (strip_x, chrome_y, layout.placeholder_w, chrome_h)
     grip_right = panel_x + layout.panel_w - layout.padding - layout.grip_w
-    add_right = grip_right - layout.grip_gap
+    compact_right = grip_right - layout.grip_gap
+    compact_rect = (
+        (compact_right - layout.compact_w, chrome_y, layout.compact_w, chrome_h) if layout.compact_w else None
+    )
+    add_right = compact_right - layout.compact_w - layout.compact_gap
     add_rect = (add_right - layout.add_w, chrome_y, layout.add_w, chrome_h)
     menu_rect: Rect | None = None
     if not layout.compact and layout.show_list_menu:
@@ -688,6 +718,8 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
     hits: list[HitEntry] = []
     if grip_rect is not None:
         hits.append(HitEntry(HitKind.GRIP, grip_rect))
+    if compact_rect is not None:
+        hits.append(HitEntry(HitKind.COMPACT_TOGGLE, compact_rect))
     if menu_rect is not None:
         hits.append(HitEntry(HitKind.MENU, menu_rect))
     if icon_rect is not None:
@@ -727,6 +759,7 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
         placeholder_rect=placeholder_rect,
         add_rect=add_rect,
         grip_rect=grip_rect,
+        compact_rect=compact_rect,
         icon_rect=icon_rect,
         search_rect=search_rect,
         search_clear_rect=search_clear_rect,

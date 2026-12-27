@@ -99,6 +99,8 @@ class OverlayPaintColors:
     add_fill: tuple
     add_text: tuple
     add_disabled: bool
+    compact_fill: tuple
+    compact_text: tuple
 
 
 @dataclass(frozen=True)
@@ -1146,6 +1148,31 @@ def paint_add_content(frame: OverlayPaintFrame) -> None:
         _paint_glyph(add_rect, "add", colors.add_text, icon_scale)
 
 
+def paint_compact_toggle(frame: OverlayPaintFrame) -> None:
+    """Paint the Compact Mode toggle before the move grip.
+
+    The glyph names the mode the click enters: exit (shrink) while the full
+    row shows, enter (expand) while Compact Mode shows its single button.
+    """
+    compact_rect = frame.placed.compact_rect
+    if compact_rect is not None:
+        if frame.layout.compact_sep_w:
+            _paint_divider(frame.placed.add_rect, frame.layout.compact_sep_w, frame.theme, frame.layout.button_gap)
+        paint_button(
+            compact_rect,
+            ButtonSpec(
+                chrome=ButtonChrome.TOOL,
+                content=ButtonContent.ICON,
+                icon="fullscreen_enter" if frame.compact else "fullscreen_exit",
+            ),
+            frame.theme,
+            frame.colors.compact_fill,
+            frame.colors.compact_text,
+            frame.widget_scale,
+            frame.icon_scale,
+        )
+
+
 def paint_grip(frame: OverlayPaintFrame) -> None:
     """Paint the flat move grip after the moving panel."""
     state = frame.state
@@ -1260,6 +1287,7 @@ def paint_overlay(frame: OverlayPaintFrame) -> None:
     paint_add_button(frame)
     paint_move_resize(frame)
     paint_add_content(frame)
+    paint_compact_toggle(frame)
     paint_grip(frame)
     paint_reorder(frame)
     if previous_blend is not None:
