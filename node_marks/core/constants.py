@@ -41,7 +41,7 @@ CARD_HOVER_MIX: float = 0.1
 CARD_PRESSED_MIX: float = 0.15
 
 GROUP_CARD_HEIGHT: int = 12
-TREE_CARD_ICON_GAP: int = 3
+TREE_CARD_ICON_GAP: int = 4
 TREE_CHIP_TEXT_ALPHA: float = 0.7
 
 # Dock margins and snap tolerances.

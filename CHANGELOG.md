@@ -10,6 +10,7 @@
 
 ### Changed
 
+- Material shader tree cards carry the material's viewport color instead of the Shader Material Color tint, which now tints standalone shader node groups only
 - Clicking a tree card eases the frame-all switch like a saved-view restore, instead of jumping the viewport; a card that switches to another tree still lands at once
 - The tree name card shows the tree's type icon in front of its name, matching the icon on the group cards
 - Tree labels and icons on group cards keep the contrast of the card's base color, and no longer flip between dark and light text when the card brightens for hover, press, or the shown tree

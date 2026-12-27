@@ -34,6 +34,25 @@ def _alpha_mul(color: Sequence[float], alpha: float) -> tuple[float, ...]:
     return (float(color[0]), float(color[1]), float(color[2]), source_alpha * float(alpha))
 
 
+def _srgb_channel(channel: float) -> float:
+    """Convert one linear channel value to sRGB space."""
+    channel = float(channel)
+    if channel <= 0.0031308:
+        return 12.92 * channel
+    return 1.055 * channel ** (1.0 / 2.4) - 0.055
+
+
+def _linear_to_srgb(color: Sequence[float]) -> tuple[float, ...]:
+    """Return RGBA with the RGB channels converted from linear to sRGB space.
+
+    Blender stores ``Material.diffuse_color`` in linear space while the card
+    pipeline paints sRGB gamma values, so a material color converts before it
+    joins the tints; the alpha passes through unchanged.
+    """
+    source_alpha = float(color[3]) if len(color) > 3 else 1.0
+    return (_srgb_channel(color[0]), _srgb_channel(color[1]), _srgb_channel(color[2]), source_alpha)
+
+
 def _color_contrast(color: tuple[float, ...], factor: float = 0.85) -> tuple[float, ...]:
     """Darken or lighten the RGB channels by *factor*, resetting alpha to opaque.
 

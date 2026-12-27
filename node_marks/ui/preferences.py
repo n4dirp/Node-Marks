@@ -297,7 +297,7 @@ class NODEMARKS_PG_settings(PropertyGroup):
 
     shader_material_card_color: FloatVectorProperty(
         name="Shader Material Color",
-        description="Tint of the group card in material shader trees",
+        description="Tint of the group card in standalone shader node groups",
         default=(0.4568, 0.7215, 0.3146, 0.8),
         size=4,
         min=0.0,
