@@ -17,6 +17,7 @@ from ..core.overlay import HitKind, _hit_test, _published_frame, _rect_contains
 from ..core.views import (
     _apply_view_rect,
     _find_framed_position,
+    _frame_all_rect,
     _list_views,
     _listed_full_index,
     _overlay_search_query,
@@ -108,20 +109,26 @@ class OverlayActionDispatcher:
         _call_editor_op(context, area, space, region, lambda: bpy.ops.nodemarks.save_view(), "save_view button")
 
     def _focus_tree(self, context, area, space, region, tree) -> None:
-        """Frame every node of the tree the editor shows.
+        """Frame every node of the tree the editor shows, eased like a restore.
 
         The tree-name card's release click lands here: the editor already
-        shows the card's tree, so framing its nodes is all the focus needs.
+        shows the card's tree, so the sweep stays same-tree and animates when
+        animations are on. An empty tree frames nothing, like the operator.
         """
         if tree is None:
             return
-        _call_editor_op(context, area, space, region, lambda: bpy.ops.node.view_all(), "tree-name card view_all")
+        rect = _frame_all_rect(tree, region)
+        if rect is not None:
+            self._switch_to_view(context, area, space, region, rect, same_tree=True)
 
     def _focus_group_tree(self, context, area, space, region, position: int) -> None:
         """Show the tree a grouped scope's tree card names and frame its nodes.
 
         A plain click on the tree card focuses the tree: the editor switches
-        to it, then frames every node of it.
+        to it, then frames every node of it. The sweep animates only when the
+        focus stays within the tree the editor already shows; a cross-tree
+        focus lands instantly, since rects from different trees share no
+        meaningful sweep.
         """
         views = _list_views(
             context.scene,
@@ -131,9 +138,13 @@ class OverlayActionDispatcher:
         )
         if not 0 <= position < len(views):
             return
-        if not _show_view_tree(area, space, views[position], context):
+        view = views[position]
+        same_tree = _view_belongs(view, getattr(space, "edit_tree", None))
+        if not _show_view_tree(area, space, view, context):
             return
-        _call_editor_op(context, area, space, region, lambda: bpy.ops.node.view_all(), "tree card view_all")
+        rect = _frame_all_rect(getattr(space, "edit_tree", None), region)
+        if rect is not None:
+            self._switch_to_view(context, area, space, region, rect, same_tree=same_tree)
 
     def _run_reorder_view(self, context, area, space, region, source: int, target: int) -> None:
         """Move the view at *source* to *target* in the shown list."""

@@ -988,6 +988,56 @@ def _view_target_rect(view, region, ui_scale: float | None = None):
     return (center_x - rect_w / 2.0, center_y - rect_h / 2.0, center_x + rect_w / 2.0, center_y + rect_h / 2.0)
 
 
+def _frame_all_rect(tree, region, ui_scale: float | None = None):
+    """Return the tree-space rect that frames every node of *tree*, or None.
+
+    Port of Blender's Frame All rect (``space_node_view_flag``): union the
+    node bounds, expand the axis whose aspect mismatches the viewport, and pad
+    ten percent around the center. Node bounds come from the absolute location
+    and the displayed dimensions, so a tree the editor has not drawn yet still
+    frames with its configured sizes. Returns None when the tree or region is
+    missing, the viewport is unavailable, or the tree holds no nodes.
+    """
+    if tree is None or region is None:
+        return None
+    visible = _get_visible_rect(region, ui_scale)
+    if not visible:
+        return None
+    min_x = min_y = float("inf")
+    max_x = max_y = float("-inf")
+    count = 0
+    for node in tree.nodes:
+        width, height = node.dimensions
+        if width <= 0.0:
+            width = node.width
+        if height <= 0.0:
+            height = node.height
+        location = node.location_absolute
+        min_x = min(min_x, location[0])
+        max_x = max(max_x, location[0] + width)
+        min_y = min(min_y, location[1] - height)
+        max_y = max(max_y, location[1])
+        count += 1
+    if count == 0 or max_x <= min_x or max_y <= min_y:
+        return None
+    old_width = visible[2] - visible[0]
+    old_height = visible[3] - visible[1]
+    old_aspect = old_width / old_height
+    width = max_x - min_x
+    height = max_y - min_y
+    if old_aspect < width / height:
+        min_y -= width / old_aspect / 4.0
+        max_y += width / old_aspect / 4.0
+    else:
+        min_x -= height * old_aspect / 4.0
+        max_x += height * old_aspect / 4.0
+    center_x = (min_x + max_x) / 2.0
+    center_y = (min_y + max_y) / 2.0
+    half_w = (max_x - min_x) / 2.0 * 1.1
+    half_h = (max_y - min_y) / 2.0 * 1.1
+    return (center_x - half_w, center_y - half_h, center_x + half_w, center_y + half_h)
+
+
 def _is_current_view(view, region, tree=None, visible=None, ui_scale: float | None = None) -> bool:
     """Return True when the editor viewport shown in *region* frames *view*.
 
