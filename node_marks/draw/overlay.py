@@ -13,7 +13,7 @@ import bpy
 
 from .. import __package__ as base_package
 from ..core.buttons import _reorder_group_indices, _reorder_indices
-from ..core.constants import TREE_CHIP_ICON_GAP
+from ..core.constants import TREE_CARD_ICON_GAP
 from ..core.helpers import (
     _get_max_button_width,
     _get_ui_scale,
@@ -41,6 +41,7 @@ from ..core.views import (
     _scope_pair,
     _tree_is_storable,
     _tree_label,
+    _tree_mode_texture,
     _view_matches_query,
     _view_tree,
 )
@@ -214,6 +215,7 @@ def draw_node_marks() -> None:
     # truncates to the room its side leaves between the panel and the safe
     # bounds, and carries no hit target.
     tree_card_text = ""
+    tree_card_icon = ""
     tree_card_rect: Rect | None = None
     if settings.show_tree_name and tree_label:
         dock_position = _current_position(settings)
@@ -221,12 +223,19 @@ def draw_node_marks() -> None:
         reserve = bool(getattr(settings, "use_reserve_context_path_space", True))
         card_x_margin, card_y_margin, card_margin_bottom = _get_margins(space, dock_position, ui_scale, reserve)
         card_pad = layout.padding
+        tree_card_icon = _tree_mode_texture(tree)
+        if not tree_card_icon or _get_icon_texture(tree_card_icon) is None:
+            tree_card_icon = ""
+        icon_size = _half_glyph_size(ui_scale, widget_scale) if tree_card_icon else 0
+        icon_gap = max(1, round(TREE_CARD_ICON_GAP * widget_scale)) if tree_card_icon else 0
         room = _tree_card_room(safe, card_x_margin)
-        tree_card_text = _truncate_label(tree_label, max(0.0, room - 2 * card_pad), layout.sub_font_size, _measure_text)
+        tree_card_text = _truncate_label(
+            tree_label, max(0.0, room - 2 * card_pad - icon_size - icon_gap), layout.sub_font_size, _measure_text
+        )
         if tree_card_text:
-            card_w = round(_measure_text(tree_card_text, layout.sub_font_size)) + 2 * card_pad
+            card_w = round(_measure_text(tree_card_text, layout.sub_font_size)) + 2 * card_pad + icon_size + icon_gap
             if tree_pinned:
-                card_w += _half_glyph_size(ui_scale, widget_scale) + max(1, round(TREE_CHIP_ICON_GAP * widget_scale))
+                card_w += _half_glyph_size(ui_scale, widget_scale) + max(1, round(TREE_CARD_ICON_GAP * widget_scale))
             card_h = layout.group_label_h
             origin_x, origin_y = _tree_card_origin(
                 panel_rect,
@@ -412,6 +421,7 @@ def draw_node_marks() -> None:
         panel_rect=panel_rect,
         tree_card_rect=tree_card_rect,
         tree_card_text=tree_card_text,
+        tree_card_icon=tree_card_icon,
         tree_pinned=tree_pinned,
         preview_layout=preview_layout,
         preview_views=preview_views,

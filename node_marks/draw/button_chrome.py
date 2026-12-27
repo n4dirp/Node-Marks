@@ -26,6 +26,7 @@ from ..core.constants import (
     PANEL_RADIUS_SCALE,
     SUB_LABEL_FONT_SIZE,
     TEXT_SHADOW_NONE,
+    TREE_CARD_ICON_GAP,
 )
 from ..core.state import Rect
 from ..core.theme import _alpha_mul, _color_contrast, _compute_outline_color
@@ -416,9 +417,10 @@ def _draw_button_label(
     """Draw *label* centered in *rect*, with *sublabel* as a second line.
 
     *left_align* instead starts both lines at the rect's left edge.
-    *label_icon* prefixes a single-line *label* at half the glyph size, so
-    the 16 px mode texture draws at 8 px, an exact 2:1 ratio that stays
-    sharp instead of resampling at a fractional size.
+    *label_icon* prefixes a single-line *label* at half the glyph size,
+    separated by TREE_CARD_ICON_GAP UI pixels, so the 16 px mode texture
+    draws at 8 px, an exact 2:1 ratio that stays sharp instead of
+    resampling at a fractional size.
     POST_PIXEL coordinates run y-up, so the upper line sits above the
     center.
     """
@@ -433,7 +435,7 @@ def _draw_button_label(
     sublabel_x = x + _measure_text(sublabel, sub_font_size) / 2 if left_align and sublabel else center_x
     if not sublabel:
         if label_icon:
-            gap = max(1, round(2 * scale))
+            gap = max(1, round(TREE_CARD_ICON_GAP * scale))
             text_w = _measure_text(label, font_size)
             icon_size = _half_glyph_size(icon_scale, scale)
             left = x if left_align else center_x - (icon_size + gap + text_w) / 2

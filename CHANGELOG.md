@@ -8,6 +8,11 @@
 - Menu Counts option: tree categories in the tree menu carry a count of the trees they hold, and the scope menu carries a count of the saved views each scope lists
 - Drag Action option for the overlay's saved-view buttons: drag a button to move its view in the list, or switch the editor to each view the drag passes over, with the press framing the view at once; Alt+drag runs the other action
 
+### Changed
+
+- The tree name card shows the tree's type icon in front of its name, matching the icon on the group cards
+- Tree labels and icons on group cards keep the contrast of the card's base color, and no longer flip between dark and light text when the card brightens for hover, press, or the shown tree
+
 ### Fixed
 
 - Crash when switching between shader and compositor saved views in Blender 4.5

@@ -23,13 +23,14 @@ from ..core.constants import (
     BUTTON_PADDING,
     BUTTON_SIZE,
     BUTTON_TEXT_PADDING,
-    CHIP_INSET,
     FONT_SIZE,
+    GROUP_CARD_HEIGHT,
     SEARCH_BAR_MAX_WIDTH,
     SEARCH_BAR_MIN_WIDTH,
     SEARCH_ICON_INSET,
     SUB_LABEL_FONT_SIZE,
     VIEW_BUTTON_GAP,
+    VIEW_IDX_CHIP_INSET,
 )
 from ..core.overlay import HitEntry, HitKind, Rect
 from .button_chrome import (
@@ -222,7 +223,7 @@ def _compute_layout(
 
     tab_h = round(BUTTON_SIZE * widget_scale)
     group_label_gap = max(1, round(BUTTON_LINE_GAP * widget_scale))
-    group_label_h = sub_font_size + round(3 * widget_scale)
+    group_label_h = max(1, round(GROUP_CARD_HEIGHT * widget_scale))
     size = tab_h + (group_label_gap + group_label_h if grouped else 0)
     # The icon zone keeps the standard square even when the grouped row is
     # taller, so icon margins match the single-line buttons.
@@ -238,7 +239,7 @@ def _compute_layout(
         chip_texts = ["" for _label in labels]
     chip_gap = round(6 * widget_scale)
     chip_pad = round(3 * widget_scale)
-    chip_inset = round(CHIP_INSET * widget_scale)
+    chip_inset = round(VIEW_IDX_CHIP_INSET * widget_scale)
     # The chip never narrows below its height, so a single digit stays square.
     chip_h = _chip_height(tab_h, chip_inset)
     chip_widths = [
