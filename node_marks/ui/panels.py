@@ -327,18 +327,15 @@ class NODEMARKS_PT_objects(_NodeMarksPanel):
         col.prop(settings, "show_trees_button", text="Tree Explorer")
         col.prop(settings, "show_tree_name", text="Tree Name")
         col.prop(settings, "show_scope_button", text="Views Scope")
-        col.prop(settings, "show_search_bar", text="Search Box")
 
         col.prop(settings, "show_index_cards", text="Index Cards")
 
-        row = col.row()
-        row.active = not settings.use_compact_mode
-        row.prop(settings, "show_list_menu_button", text="View List")
+        sub = col.column()
+        sub.active = not settings.use_compact_mode
+        sub.prop(settings, "show_search_bar", text="Search Box")
+        sub.prop(settings, "show_list_menu_button", text="View List")
 
         col.prop(settings, "show_move_button", text="Move Handle")
-
-        row = layout.row(heading="Options")
-        row.prop(settings, "show_button_labels", text="Button Labels")
 
 
 class NODEMARKS_PT_size(_NodeMarksPanel):

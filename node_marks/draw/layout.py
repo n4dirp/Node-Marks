@@ -84,7 +84,6 @@ class OverlayLayout:
     compact: bool
     show_list_menu: bool
     show_trees: bool
-    show_button_labels: bool
     show_icon: bool
     show_grip: bool
     scope: str
@@ -106,7 +105,6 @@ class OverlayLayout:
     spans: list[tuple[int, int]]
     button_gap: int
     placeholder_label: str
-    placeholder_sublabel: str
     placeholder_w: int
     grip_w: int
     grip_gap: int
@@ -120,22 +118,14 @@ class OverlayLayout:
     trees_w: int
     trees_sep_w: int
     trees_slot_w: int
-    trees_vertical: bool
-    trees_label: str
-    add_vertical: bool
-    add_label: str
-    add_gap: int
-    add_text_w: int
     add_w: int
     menu_label: str
     menu_raw_label: str
     menu_chip_text: str
     menu_chip_w: int
     menu_chip_total: int
-    menu_button_text: str
     menu_text_w: int
     menu_w: int
-    menu_vertical: bool
     menu_is_current: bool
     # Search pill slot: width 0 when the box hides (setting off, Compact
     # Mode, or too little room), the slot carries the pill plus its gap.
@@ -175,12 +165,6 @@ class OverlayRects:
     hits: tuple[HitEntry, ...]
 
 
-def _arrow_group_w(widget_scale: float, icon_scale: float) -> int:
-    """Return the pixel width of the centered icon+chevron group at both scales."""
-    icon_w = round(BUTTON_ICON_SIZE * icon_scale)
-    return icon_w + max(1, round(BUTTON_GAP * widget_scale)) + max(1, round(icon_w / 2))
-
-
 def _group_card_width(label: str, sub_font_size: int, widget_scale: float, icon_scale: float, measure: Measure) -> int:
     """Return the width a group card needs to paint *label* whole.
 
@@ -213,7 +197,6 @@ def _compute_layout(
     measure: Measure,
     show_trees_button: bool = False,
     show_index_cards: bool = True,
-    show_button_labels: bool = True,
     icon_scale: float | None = None,
     show_search_bar: bool = False,
     search_no_match: bool = False,
@@ -276,13 +259,13 @@ def _compute_layout(
         widths_list.append(max(tab_h, left_w + round(content_width(spec, widget_scale, measure)) + text_padding))
     widths = widths_list
     show_grip = bool(show_move_button)
-    grip_w = (size if show_button_labels else round(icon_zone)) if show_grip else 0
+    grip_w = round(icon_zone) if show_grip else 0
     button_gap = round(BUTTON_GAP * widget_scale)
     view_gap = round(VIEW_BUTTON_GAP * widget_scale)
     grip_gap = button_gap if show_grip else 0
     # The Compact Mode toggle sits before the grip, sized like it, with a
     # separator in the gap before it like the tree explorer's.
-    compact_w = (size if show_button_labels else round(icon_zone)) if show_compact_button else 0
+    compact_w = round(icon_zone) if show_compact_button else 0
     compact_sep_w = max(1, round(widget_scale)) if show_compact_button else 0
     compact_gap = button_gap + compact_sep_w + button_gap if show_compact_button else 0
     # Outside This Tree, same-tree neighbors pull closer so the wider gap
@@ -314,89 +297,17 @@ def _compute_layout(
             for offset in range(length):
                 widths[start + offset] += share + (1 if offset < remainder else 0)
     # The scope button anchors the row's start; a missing texture drops the slot.
-    icon_sublabel = {"TREE": "Current", "SUB_TYPE": "Sub", "SAME_TYPE": "Type", "ALL_TYPES": "All"}.get(scope)
     scope_spec: ButtonSpec | None = None
     icon_slot_w = 0
     icon_btn_w = 0
-    if scope_icon_available and show_scope_button and icon_sublabel is not None:
-        # Outside This Tree the glyph stacks over its label; the gap and text
-        # size match the paint side so the widened box fits exactly.
-        scope_vertical = scope != "TREE" and not compact
-        if show_button_labels:
-            # The scope button carries the down-arrow indicator like Blender's
-            # menu buttons, so its slot reserves the arrow's width and gap.
-            # The stacked variant keeps the small sub-label size like the other
-            # stacked buttons; the beside variant reads at the full label size.
-            scope_spec = ButtonSpec(
-                chrome=ButtonChrome.MENU,
-                content=ButtonContent.ICON_TEXT,
-                label=icon_sublabel,
-                icon="scope",
-                arrow=True,
-                icon_beside=not scope_vertical,
-                icon_gap=2.0,
-                text_font_scale=SUB_LABEL_FONT_SIZE / FONT_SIZE if scope_vertical else 1.0,
-            )
-            scope_text_w = round(content_width(scope_spec, widget_scale, measure))
-            if scope_vertical:
-                icon_btn_w = max(_arrow_group_w(widget_scale, icon_eff), scope_text_w) + 2 * padding
-            else:
-                icon_btn_w = round(icon_zone) + scope_text_w + menu_arrow_slot(widget_scale)
-        else:
-            scope_spec = ButtonSpec(chrome=ButtonChrome.MENU, content=ButtonContent.ICON, icon="scope", arrow=True)
-            icon_btn_w = round(icon_zone) + menu_arrow_tail_slot(widget_scale)
+    if scope_icon_available and show_scope_button and scope in ("TREE", "SUB_TYPE", "SAME_TYPE", "ALL_TYPES"):
+        scope_spec = ButtonSpec(chrome=ButtonChrome.MENU, content=ButtonContent.ICON, icon="scope", arrow=True)
+        icon_btn_w = round(icon_zone) + menu_arrow_tail_slot(widget_scale)
         icon_slot_w = icon_btn_w + round(BUTTON_GAP * widget_scale)
-    # The tree explorer button stacks its name under the glyph outside This
-    # Tree, like the scope and save buttons; Compact Mode keeps it icon-only.
-    trees_vertical = show_trees_button and not compact and scope != "TREE" and show_button_labels
-    trees_label = "Trees" if trees_vertical else ""
-    trees_w = 0
-    trees_text_w = 0
-    if show_trees_button:
-        if trees_vertical:
-            trees_text_w = round(
-                content_width(
-                    ButtonSpec(
-                        content=ButtonContent.TEXT,
-                        label=trees_label,
-                        text_font_scale=SUB_LABEL_FONT_SIZE / FONT_SIZE,
-                    ),
-                    widget_scale,
-                    measure,
-                )
-            )
-            trees_w = max(_arrow_group_w(widget_scale, icon_eff), trees_text_w) + 2 * padding
-        else:
-            trees_w = (size if show_button_labels else round(icon_zone)) + menu_arrow_tail_slot(widget_scale)
+    trees_w = round(icon_zone) + menu_arrow_tail_slot(widget_scale) if show_trees_button else 0
     trees_sep_w = max(1, round(widget_scale)) if show_trees_button else 0
     trees_slot_w = trees_w + button_gap + trees_sep_w + button_gap if show_trees_button else 0
-    add_vertical = show_button_labels and scope != "TREE" and not compact
-    add_label = "Add" if show_button_labels and not compact and add_vertical else ""
-    # Tighter than BUTTON_GAP: the icon and label read as one unit.
-    add_gap = max(1, round(2 * widget_scale))
-    add_text_w = 0
-    if add_vertical:
-        # Measure the label at the sublabel size it paints at stacked.
-        add_text_w = round(
-            content_width(
-                ButtonSpec(
-                    content=ButtonContent.TEXT,
-                    label=add_label,
-                    text_font_scale=SUB_LABEL_FONT_SIZE / FONT_SIZE,
-                ),
-                widget_scale,
-                measure,
-            )
-        )
-        add_w = max(round(icon_zone), add_text_w) + 2 * padding
-    elif add_label:
-        # Measure at the full font size so the box always fits the text.
-        add_text_w = round(
-            content_width(ButtonSpec(content=ButtonContent.TEXT, label=add_label), widget_scale, measure)
-        )
-        add_w = round(icon_zone) + add_gap + add_text_w + padding
-    else:
-        add_w = size if show_button_labels else round(icon_zone)
+    add_w = round(icon_zone)
     # The compact list button names the framed view, or "Saved Views" when
     # the editor frames none; an empty scope leaves it icon-only, dimmed
     # like the non-compact list button. It widens for its label but never
@@ -405,12 +316,8 @@ def _compute_layout(
     menu_raw_label = ""
     menu_label = ""
     menu_chip_text = ""
-    menu_button_text = ""
-    menu_w = size if show_button_labels else round(icon_zone)
+    menu_w = round(icon_zone)
     menu_is_current = False
-    # Stack the button text under the glyph outside This Tree, like the scope
-    # and save buttons; This Tree keeps the glyph alone.
-    menu_vertical = show_list_menu and scope != "TREE"
     if compact and views:
         if framed_position is not None:
             index_text = str(framed_position + 1)
@@ -427,9 +334,7 @@ def _compute_layout(
         else:
             menu_raw_label = "Saved Views"
         menu_label = menu_raw_label
-    elif show_list_menu and show_button_labels and menu_vertical:
-        menu_button_text = "Views"
-    menu_chip_target = size if show_button_labels else round(icon_zone)
+    menu_chip_target = round(icon_zone)
     menu_chip_w = (
         max(_chip_height(menu_chip_target, chip_inset), round(measure(menu_chip_text, sub_font_size)) + 2 * chip_pad)
         if menu_chip_text
@@ -443,40 +348,16 @@ def _compute_layout(
             content_width(ButtonSpec(content=ButtonContent.TEXT, label=menu_label), widget_scale, measure)
         )
         menu_w = padding + menu_chip_total + menu_text_w + menu_arrow_slot(widget_scale)
-    elif menu_button_text:
-        # The stacked icon+text box: the glyph over the text outside This
-        # Tree, like the scope and save buttons.
-        menu_text_w = round(
-            content_width(
-                ButtonSpec(
-                    content=ButtonContent.ICON_TEXT,
-                    label=menu_button_text,
-                    icon_beside=False,
-                    icon_gap=2.0,
-                    text_font_scale=SUB_LABEL_FONT_SIZE / FONT_SIZE,
-                ),
-                widget_scale,
-                measure,
-            )
-        )
-        menu_w = max(round(icon_zone), menu_text_w) + 2 * padding
     placeholder_label = ""
-    placeholder_sublabel = ""
-    if not compact and not views:
-        if search_no_match:
-            # The scope lists views but the search matches none: say so.
-            placeholder_label = "No Matches"
-        elif scope != "TREE" and show_button_labels:
-            placeholder_label, placeholder_sublabel = "No", "Views"
-        else:
-            placeholder_label = ""
+    if not compact and not views and search_no_match:
+        # The scope lists views but the search matches none: say so.
+        placeholder_label = "No Matches"
     placeholder_w = (
         round(
             content_width(
                 ButtonSpec(
                     content=ButtonContent.TEXT,
                     label=placeholder_label,
-                    sublabel=placeholder_sublabel or None,
                     text_font_scale=SUB_LABEL_FONT_SIZE / FONT_SIZE,
                 ),
                 widget_scale,
@@ -579,7 +460,6 @@ def _compute_layout(
         compact=compact,
         show_list_menu=show_list_menu,
         show_trees=show_trees_button,
-        show_button_labels=show_button_labels,
         show_icon=show_icon,
         show_grip=show_grip,
         scope=scope,
@@ -601,7 +481,6 @@ def _compute_layout(
         spans=spans,
         button_gap=button_gap,
         placeholder_label=placeholder_label,
-        placeholder_sublabel=placeholder_sublabel,
         placeholder_w=placeholder_w,
         grip_w=grip_w,
         grip_gap=grip_gap,
@@ -615,22 +494,14 @@ def _compute_layout(
         trees_w=trees_w,
         trees_sep_w=trees_sep_w,
         trees_slot_w=trees_slot_w,
-        trees_vertical=trees_vertical,
-        trees_label=trees_label,
-        add_vertical=add_vertical,
-        add_label=add_label,
-        add_gap=add_gap,
-        add_text_w=add_text_w,
         add_w=add_w,
         menu_label=menu_label,
         menu_raw_label=menu_raw_label,
         menu_chip_text=menu_chip_text,
         menu_chip_w=menu_chip_w,
         menu_chip_total=menu_chip_total,
-        menu_button_text=menu_button_text,
         menu_text_w=menu_text_w,
         menu_w=menu_w,
-        menu_vertical=menu_vertical,
         menu_is_current=menu_is_current,
         search_w=search_w,
         search_slot_w=search_slot_w,
@@ -651,10 +522,9 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
     button joins the hits ahead of the pill.
     """
     button_y = panel_y + layout.padding
-    # Hidden labels leave the chrome buttons as BUTTON_SIZE squares centered
-    # in the row; with labels they fill the row height like the tabs.
-    chrome_h = layout.size if layout.show_button_labels else round(layout.icon_zone)
-    chrome_y = button_y if layout.show_button_labels else floor(button_y + (layout.size - chrome_h) / 2)
+    # The chrome buttons are BUTTON_SIZE squares centered in the row.
+    chrome_h = round(layout.icon_zone)
+    chrome_y = floor(button_y + (layout.size - chrome_h) / 2)
     left_x = panel_x + layout.padding
     trees_rect: Rect | None = None
     if layout.show_trees:

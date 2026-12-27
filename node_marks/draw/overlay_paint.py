@@ -14,8 +14,6 @@ import gpu
 
 from ..core.buttons import _chip_height, _scroll_thumb_metrics, _span_is_skipped
 from ..core.constants import (
-    BUTTON_ICON_SIZE,
-    BUTTON_LINE_GAP,
     CHROME_SHADOW_COLOR,
     DEFAULT_MAX_WIDGET_WIDTH,
     FONT_ID,
@@ -58,7 +56,6 @@ from .button_chrome import (
     _paint_glyph,
     _paint_menu_arrow,
     _resolve_text_shadow,
-    icon_square,
     interaction_colors,
     paint_button,
 )
@@ -888,8 +885,7 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
         # The empty scope's message paints as a disabled card, half alpha and
         # a half-strength border like the Save button's disabled state, where
         # the view buttons would sit. The box paints bare and the label
-        # composites over it at the sublabel size, stacked over its second
-        # line outside This Tree, like the other chrome buttons.
+        # composites over it at the sublabel size.
         card_fill, card_text = interaction_colors(False, False, theme, ButtonChrome.TAB)
         card_text_color = _alpha_mul(card_text, 0.5)
         paint_button(
@@ -901,59 +897,22 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
             widget_scale,
             icon_scale,
         )
-        if layout.placeholder_sublabel:
-            # The stacked lines carry a wider gap between them than the shared
-            # label spacing so the pair reads as two separate lines.
-            line_gap = max(1, round(BUTTON_LINE_GAP * widget_scale))
-            spacing = layout.sub_font_size + 3 * line_gap
-            center_x = placeholder_rect[0] + placeholder_rect[2] / 2
-            center_y = placeholder_rect[1] + placeholder_rect[3] / 2
-            line_shadow = _resolve_text_shadow(theme, card_text_color)
-            _draw_centered_text(
-                FONT_ID,
-                layout.placeholder_label,
-                center_x,
-                center_y + spacing / 2,
-                card_text_color,
-                layout.sub_font_size,
-                *line_shadow,
-            )
-            _draw_centered_text(
-                FONT_ID,
-                layout.placeholder_sublabel,
-                center_x,
-                center_y - spacing / 2,
-                card_text_color,
-                layout.sub_font_size,
-                *line_shadow,
-            )
-        else:
-            _draw_button_label(
-                placeholder_rect,
-                layout.placeholder_label,
-                card_text_color,
-                theme,
-                widget_scale,
-                None,
-                font_scale=SUB_LABEL_FONT_SIZE / FONT_SIZE,
-            )
+        _draw_button_label(
+            placeholder_rect,
+            layout.placeholder_label,
+            card_text_color,
+            theme,
+            widget_scale,
+            None,
+            font_scale=SUB_LABEL_FONT_SIZE / FONT_SIZE,
+        )
     trees_rect = placed.trees_rect
     if trees_rect is not None:
         _paint_divider(trees_rect, layout.trees_sep_w, theme, layout.button_gap)
-        # The tree explorer button opens the node tree list menu; outside
-        # This Tree its name stacks under the glyph like the other buttons.
+        # The tree explorer button opens the node tree list menu.
         paint_button(
             trees_rect,
-            ButtonSpec(
-                chrome=ButtonChrome.MENU,
-                content=ButtonContent.ICON_TEXT if layout.trees_vertical else ButtonContent.ICON,
-                label=layout.trees_label,
-                icon="trees",
-                arrow=True,
-                icon_beside=not layout.trees_vertical,
-                icon_gap=2.0,
-                text_font_scale=SUB_LABEL_FONT_SIZE / FONT_SIZE,
-            ),
+            ButtonSpec(chrome=ButtonChrome.MENU, content=ButtonContent.ICON, icon="trees", arrow=True),
             theme,
             colors.trees_fill,
             colors.trees_text,
@@ -972,15 +931,7 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
             list_text = _alpha_mul(list_text, 0.5)
         paint_button(
             menu_rect,
-            ButtonSpec(
-                chrome=ButtonChrome.MENU,
-                content=ButtonContent.ICON_TEXT if layout.menu_button_text else ButtonContent.ICON,
-                label=layout.menu_button_text,
-                icon="downarrow",
-                icon_beside=not layout.menu_vertical,
-                icon_gap=2.0,
-                text_font_scale=SUB_LABEL_FONT_SIZE / FONT_SIZE,
-            ),
+            ButtonSpec(chrome=ButtonChrome.MENU, content=ButtonContent.ICON, icon="downarrow"),
             theme,
             list_fill,
             list_text,
@@ -1093,59 +1044,8 @@ def paint_move_resize(frame: OverlayPaintFrame) -> None:
 
 
 def paint_add_content(frame: OverlayPaintFrame) -> None:
-    """Paint the Add button's glyph and label after drag feedback."""
-    layout = frame.layout
-    colors = frame.colors
-    theme = frame.theme
-    widget_scale = frame.widget_scale
-    icon_scale = frame.icon_scale
-    add_rect = frame.placed.add_rect
-    sub_font_size = layout.sub_font_size
-    add_vertical = layout.add_vertical
-    add_label = layout.add_label
-    add_gap = layout.add_gap
-    add_text_w = layout.add_text_w
-    add_w = layout.add_w
-    if add_vertical:
-        # The glyph and label center as one block so the widget scale
-        # cannot split them apart.
-        add_icon_size = min(BUTTON_ICON_SIZE * icon_scale, add_w)
-        block_h = add_icon_size + add_gap + sub_font_size
-        block_bottom = add_rect[1] + max(0.0, (add_rect[3] - block_h) / 2)
-        add_icon_y = block_bottom + sub_font_size + add_gap
-        if add_icon_size <= add_rect[3]:
-            add_icon_y = min(add_icon_y, add_rect[1] + add_rect[3] - add_icon_size)
-        _paint_glyph(
-            (
-                add_rect[0] + (add_w - add_icon_size) / 2,
-                add_icon_y,
-                add_icon_size,
-                add_icon_size,
-            ),
-            "add",
-            colors.add_text,
-            icon_scale,
-        )
-        _draw_button_label(
-            (add_rect[0], block_bottom, add_w, sub_font_size),
-            add_label,
-            colors.add_text,
-            theme,
-            widget_scale,
-            font_scale=SUB_LABEL_FONT_SIZE / FONT_SIZE,
-        )
-    elif add_label:
-        square = icon_square(add_rect, widget_scale)
-        _paint_glyph(square, "add", colors.add_text, icon_scale)
-        _draw_button_label(
-            (square[0] + square[2] + add_gap, add_rect[1], add_text_w, add_rect[3]),
-            add_label,
-            colors.add_text,
-            theme,
-            widget_scale,
-        )
-    else:
-        _paint_glyph(add_rect, "add", colors.add_text, icon_scale)
+    """Paint the Add button's glyph after drag feedback."""
+    _paint_glyph(frame.placed.add_rect, "add", frame.colors.add_text, frame.icon_scale)
 
 
 def paint_compact_toggle(frame: OverlayPaintFrame) -> None:

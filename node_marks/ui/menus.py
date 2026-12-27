@@ -78,7 +78,7 @@ class NODEMARKS_MT_view_list(Menu):
                     previous_tree = heading
             label = _display_label(view, position, len(views))
             # The eye icon marks the view the editor currently frames
-            icon_id = "RADIOBUT_ON" if (space is not None and _is_current_view(view, region, tree)) else "RADIOBUT_OFF"
+            icon_id = "RADIOBUT_ON" if (space is not None and _is_current_view(view, region, tree)) else "BLANK1"
             if position < len(_SHORTCUT_NUMBER_KEYS):
                 # Call the shortcut operator with its keymap property, so
                 # Blender draws the bound chord as the item suffix itself

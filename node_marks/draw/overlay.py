@@ -185,7 +185,6 @@ def draw_node_marks() -> None:
         icon_scale=icon_scale,
         show_trees_button=bool(settings.show_trees_button),
         show_index_cards=bool(settings.show_index_cards),
-        show_button_labels=bool(settings.show_button_labels),
         widget_scale=widget_scale,
         max_button_width=_get_max_button_width(settings),
         available_w=int(_available_panel_width(settings, ui_scale, space, area, region, state.drag_preview)),

@@ -227,13 +227,6 @@ class NODEMARKS_PG_settings(PropertyGroup):
         update=_update_redraw,
     )
 
-    show_button_labels: BoolProperty(
-        name="Button Labels",
-        description="Show the text labels on the widget buttons in the overlay",
-        default=False,
-        update=_update_redraw,
-    )
-
     use_compact_mode: BoolProperty(
         name="Compact Mode",
         description="Show a single menu button instead of the saved-view buttons",
