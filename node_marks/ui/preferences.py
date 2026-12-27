@@ -129,7 +129,7 @@ class NODEMARKS_PG_settings(PropertyGroup):
     show_scope_button: BoolProperty(
         name="Scope Button",
         description="Show the scope button in the overlay widget",
-        default=True,
+        default=False,
         update=_update_redraw,
     )
 
@@ -198,7 +198,7 @@ class NODEMARKS_PG_settings(PropertyGroup):
     all_tree_scenes: BoolProperty(
         name="All Tree Scenes",
         description="Include node trees from all scenes in the Tree Explorer",
-        default=True,
+        default=False,
     )
 
     use_tree_submenus: BoolProperty(

@@ -641,6 +641,10 @@ class NODEMARKS_OT_navigate(Operator):
                     area.tag_redraw()
                     return {"RUNNING_MODAL"}
             if hit.kind is HitKind.GROUP and hit.index is not None:
+                if switch:
+                    # Switch mode focuses the card's tree at once; the held
+                    # drag then switches to each card it crosses onto.
+                    self._actions._focus_group_tree(context, area, space, region, hit.index)
                 # A tree card's press arms a session: a plain release on the
                 # card focuses its tree and frames its nodes, and a drag past
                 # the click threshold lifts the tree's whole run of views,
@@ -728,8 +732,11 @@ class NODEMARKS_OT_navigate(Operator):
                 # An armed card press that never crossed the drag threshold is
                 # a click: releasing on the same tree card focuses its tree and
                 # frames its nodes; a release elsewhere or past the click drift
-                # cancels, and the order stays untouched.
+                # cancels, and the order stays untouched. A switch session
+                # already focused the card's tree on the press, so its release
+                # only clears.
                 index = self._reorder.index
+                switch = self._reorder.switch
                 clicked = (
                     self._reorder.is_click(mouse_x, mouse_y)
                     and hit is not None
@@ -739,15 +746,19 @@ class NODEMARKS_OT_navigate(Operator):
                 self._reorder.clear()
                 if state.pressed is not None and state.pressed[0] is HitKind.GROUP:
                     state.pressed = None
-                if clicked and index is not None:
+                if clicked and index is not None and not switch:
                     self._actions._focus_group_tree(context, area, space, region, index)
                 return {"RUNNING_MODAL"}
             return {"PASS_THROUGH"}
 
         if event.type == "MOUSEMOVE":
             if self._reorder.switch:
-                # The held switch-scrub frames each view button it crosses onto.
-                self._actions._update_switch_drag(context, area, space, region, tree, state, mouse_x, mouse_y)
+                # The held switch-scrub frames each target it crosses onto:
+                # a view button restores its view, a tree card focuses its tree.
+                if self._reorder.from_card:
+                    self._actions._update_card_drag(context, area, space, region, state, mouse_x, mouse_y)
+                else:
+                    self._actions._update_switch_drag(context, area, space, region, tree, state, mouse_x, mouse_y)
                 area.tag_redraw()
                 return {"RUNNING_MODAL"}
             if self._reorder.active:

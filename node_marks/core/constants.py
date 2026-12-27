@@ -38,7 +38,7 @@ PANEL_OUTLINE_DIM: float = 0.5
 # Node Tree Cards
 CARD_HIGHLIGHT_MIX: float = 0.15
 CARD_HOVER_MIX: float = 0.1
-CARD_PRESSED_MIX: float = 0.02
+CARD_PRESSED_MIX: float = 0.15
 
 GROUP_CARD_HEIGHT: int = 12
 TREE_CARD_ICON_GAP: int = 3

@@ -285,6 +285,28 @@ class OverlayActionDispatcher:
         state.hovered = (HitKind.VIEW, hit.index)
         self._restore_at(context, area, space, region, tree, hit.index)
 
+    def _update_card_drag(self, context, area, space, region, state, mouse_x: float, mouse_y: float) -> None:
+        """Focus each tree card the held switch-drag crosses onto.
+
+        A card focuses once as the drag crosses onto it: moving within the
+        same card focuses nothing, so a slow scrub animates between trees
+        without re-stepping the one already under the cursor. The lit press
+        and hover follow the crossing, so the focused card and the held card
+        stay the same one instead of lighting two at once.
+        """
+        if self._reorder.index is None:
+            return
+        frame = _published_frame(state)
+        hit = _hit_test(frame.hits, mouse_x, mouse_y)
+        if hit is None or hit.kind is not HitKind.GROUP or hit.index is None:
+            return
+        if hit.index == self._reorder.scrubbed:
+            return
+        self._reorder.mark_scrubbed(hit.index)
+        state.pressed = (HitKind.GROUP, hit.index)
+        state.hovered = (HitKind.GROUP, hit.index)
+        self._focus_group_tree(context, area, space, region, hit.index)
+
     def _finish_reorder(self, context, area, space, region, state, commit: bool) -> None:
         """Commit or cancel the running drag-reorder and clear its state.
 

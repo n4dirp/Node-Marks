@@ -491,7 +491,9 @@ class ReorderDragController:
     each button it crosses onto. A press on a tree card arms the session
     for the card's run of views, which the drag lifts as one block; *length*
     carries the run and *from_card* marks the press as the card's, so a
-    single-view card lifts its card too.
+    single-view card lifts its card too. A card press in switch mode focuses
+    its tree at once, and the held drag switches to each card it crosses
+    onto instead of lifting the run.
     """
 
     __slots__ = (
@@ -587,8 +589,9 @@ class ReorderDragController:
         plain button drag. *from_card* marks the press as the card's, so the
         drag lifts the card over its run even for a single view. *switch*
         turns the session into a switch-scrub: the press frames *index* at
-        once, and the held drag switches to each button it crosses onto
-        instead of lifting the button for a reorder.
+        once, or focuses the card's tree for a card press, and the held drag
+        switches to each button or card it crosses onto instead of lifting
+        for a reorder.
         """
         self._area = area
         self._space = space
@@ -598,9 +601,9 @@ class ReorderDragController:
         self._length = max(1, length)
         self._from_card = from_card
         self._switch = switch
-        # A view press already framed its view, so the scrub skips it until
-        # the cursor crosses onto another button; a card press frames no view.
-        self._scrubbed = index if switch and not from_card else None
+        # A switch press already framed its view or focused its card's tree,
+        # so the scrub skips it until the cursor crosses onto another target.
+        self._scrubbed = index if switch else None
         self._start_x = mouse_x
         self._start_y = mouse_y
 
