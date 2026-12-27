@@ -241,6 +241,17 @@ class NODEMARKS_PG_settings(PropertyGroup):
         update=_update_redraw,
     )
 
+    overlay_layout: EnumProperty(
+        name="Overlay Layout",
+        description="Arrange the overlay's buttons and saved views in rows",
+        items=(
+            ("SINGLE_ROW", "Single Row", "Chrome buttons and saved views share one row"),
+            ("TWO_ROWS", "Two Rows", "Chrome buttons in a toolbar row above the saved views"),
+        ),
+        default="SINGLE_ROW",
+        update=_update_redraw,
+    )
+
     widget_scale: FloatProperty(
         name="Widget Scale",
         description="Scale the overlay buttons relative to the interface scale",

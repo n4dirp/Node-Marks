@@ -78,10 +78,13 @@ def _truncate_label(text: str, max_width: float, font_size: int, measure: Measur
 class OverlayLayout:
     """Store one frame's measured overlay row, before placement.
 
-    *scope_spec* is None when the scope button has no slot.
+    *scope_spec* is None when the scope button has no slot. *two_rows* moves
+    every chrome button into a toolbar band above the saved-view band, which
+    then spans the panel's full width.
     """
 
     compact: bool
+    two_rows: bool
     show_list_menu: bool
     show_trees: bool
     show_icon: bool
@@ -134,6 +137,8 @@ class OverlayLayout:
     icon_scale: float
     panel_w: int
     panel_h: int
+    row_gap: int
+    chrome_min_w: int
     strip_w: int
     content_w: int
     scroll_x: float
@@ -202,6 +207,7 @@ def _compute_layout(
     search_no_match: bool = False,
     tree_labels: Sequence[str] = (),
     show_compact_button: bool = True,
+    two_rows: bool = False,
 ) -> OverlayLayout | None:
     """Return the measured row fitted into *available_w*, or None when nothing fits.
 
@@ -210,7 +216,9 @@ def _compute_layout(
     owning tree for the grouped scopes, and *tree_labels* aligns with the
     views to name each group. None means not even the pinned chrome fits, so
     the caller draws nothing. The side tree-name card draws outside the row
-    and plays no part in this layout.
+    and plays no part in this layout. *two_rows* moves every chrome button
+    into a toolbar band above the saved views, which then spans the full
+    panel width; Compact Mode ignores it and keeps its single band.
     """
     font_size = max(1, int(FONT_SIZE * widget_scale))
     sub_font_size = max(1, round(SUB_LABEL_FONT_SIZE * widget_scale))
@@ -368,7 +376,13 @@ def _compute_layout(
         if placeholder_label
         else 0
     )
-    panel_h = size + 2 * padding
+    # Two Rows moves every chrome button into a toolbar band above the saved
+    # views, which then spans the panel's full width; Compact Mode keeps its
+    # single band regardless.
+    two_rows = two_rows and not compact
+    row_gap = button_gap if two_rows else 0
+    toolbar_h = round(icon_zone) if two_rows else 0
+    panel_h = size + 2 * padding + (row_gap + toolbar_h if two_rows else 0)
 
     # Compact Mode shows a single menu button: the search box hides there.
     search_w = 0
@@ -403,6 +417,45 @@ def _compute_layout(
             2 * padding + menu_w + trees_slot_w + button_gap + add_w + compact_gap + compact_w + grip_gap + grip_w
         )
         content_w = 0
+    elif two_rows:
+        content_w = sum(widths) + sum(gaps)
+        # The toolbar band carries every chrome button: the left group (trees,
+        # scope) anchors the start, the right group (list menu, add, compact
+        # toggle, grip) the end, and the search pill centers on the panel
+        # width between them. The saved-view strip takes the panel's full
+        # width on its own band below.
+        list_menu_w = menu_w + button_gap if show_list_menu else 0
+        toolbar_left_w = trees_slot_w + icon_slot_w
+        toolbar_right_w = list_menu_w + add_w + compact_gap + compact_w + grip_gap + grip_w
+        # A pill centered on the panel leaves the wider button group to fit in
+        # the half-panel on each side of it, so its room is the dock less twice
+        # the wider group and their margins.
+        toolbar_wide_w = max(toolbar_left_w, toolbar_right_w)
+        room = available_w - 2 * padding - 2 * button_gap - 2 * toolbar_wide_w
+        min_slot = round(SEARCH_BAR_MIN_WIDTH * widget_scale)
+        if show_search_bar and room >= min_slot:
+            search_w = min(round(SEARCH_BAR_MAX_WIDTH * widget_scale), room)
+        if search_w:
+            # The panel must fit the centered pill plus the wider group and its
+            # margins on both sides.
+            toolbar_min_w = search_w + 2 * padding + 2 * button_gap + 2 * toolbar_wide_w
+        else:
+            toolbar_min_w = 2 * padding + toolbar_left_w + toolbar_right_w
+        if icon_slot_w and toolbar_min_w > available_w:
+            # The scope button yields its slot when the toolbar busts the dock.
+            icon_slot_w = 0
+            toolbar_left_w = trees_slot_w
+            toolbar_wide_w = max(toolbar_left_w, toolbar_right_w)
+            if search_w:
+                toolbar_min_w = search_w + 2 * padding + 2 * button_gap + 2 * toolbar_wide_w
+            else:
+                toolbar_min_w = 2 * padding + toolbar_left_w + toolbar_right_w
+        if toolbar_min_w > available_w:
+            return None
+        panel_w = min(available_w, max(toolbar_min_w, content_w + 2 * padding))
+        strip_w = panel_w - 2 * padding
+        show_icon = icon_slot_w > 0
+        chrome_min_w = toolbar_min_w
     else:
         content_w = sum(widths) + sum(gaps)
         # A gap separates the strip from the pinned chrome after it (the
@@ -438,10 +491,13 @@ def _compute_layout(
                 search_w = min(round(SEARCH_BAR_MAX_WIDTH * widget_scale), room - button_gap)
                 search_slot_w = search_w + button_gap
         chrome_w = base_chrome + search_slot_w
-    fit = _fit_row_width(available_w, chrome_w, icon_slot_w, content_w, tab_h)
-    if fit is None:
-        return None
-    panel_w, strip_w, show_icon = fit
+
+    if not two_rows:
+        fit = _fit_row_width(available_w, chrome_w, icon_slot_w, content_w, tab_h)
+        if fit is None:
+            return None
+        panel_w, strip_w, show_icon = fit
+        chrome_min_w = panel_w - strip_w
     if widths and strip_w <= 0:
         # No room left for even a sliver of the saved-view strip: the caller
         # keeps the overlay off rather than paint buttons over the editor.
@@ -458,6 +514,7 @@ def _compute_layout(
 
     return OverlayLayout(
         compact=compact,
+        two_rows=two_rows,
         show_list_menu=show_list_menu,
         show_trees=show_trees_button,
         show_icon=show_icon,
@@ -508,6 +565,8 @@ def _compute_layout(
         icon_scale=icon_eff,
         panel_w=panel_w,
         panel_h=panel_h,
+        row_gap=row_gap,
+        chrome_min_w=chrome_min_w,
         strip_w=strip_w,
         content_w=content_w,
         scroll_x=float(resolved_scroll_x),
@@ -522,35 +581,52 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
     button joins the hits ahead of the pill.
     """
     button_y = panel_y + layout.padding
-    # The chrome buttons are BUTTON_SIZE squares centered in the row.
     chrome_h = round(layout.icon_zone)
-    chrome_y = floor(button_y + (layout.size - chrome_h) / 2)
+    # The view band centers the chrome squares. In Two Rows the chrome moves to
+    # a toolbar band above the views, while the placeholder stays in the view
+    # band where the buttons sit.
+    view_y = floor(button_y + (layout.size - chrome_h) / 2)
+    chrome_y = button_y + layout.size + layout.row_gap if layout.two_rows else view_y
     left_x = panel_x + layout.padding
     trees_rect: Rect | None = None
     if layout.show_trees:
         trees_rect = (left_x, chrome_y, layout.trees_w, chrome_h)
         left_x += layout.trees_slot_w
     icon_rect = (left_x, chrome_y, layout.icon_btn_w, chrome_h) if layout.show_icon else None
-    strip_x = left_x + (layout.icon_slot_w if layout.show_icon else 0)
-    # The search pill sits after the scope button on the chrome buttons'
-    # vertical band, so it centers with them as the panel height grows between
-    # modes; the strip starts past its slot.
     search_rect: Rect | None = None
     search_clear_rect: Rect | None = None
-    if layout.search_w:
-        search_rect = (float(strip_x), float(chrome_y), float(layout.search_w), float(chrome_h))
-        if search_active:
-            search_clear_rect = _search_clear_rect(
-                search_rect,
-                round(BUTTON_ICON_SIZE * layout.icon_scale),
-                round(SEARCH_ICON_INSET * layout.icon_scale),
-            )
-        strip_x += layout.search_slot_w
+    if layout.two_rows:
+        # The toolbar spans the panel: the left group anchors the start, the
+        # right group the end, and the search pill centers on the panel width.
+        # The view strip takes the panel's full width on its own band below.
+        strip_x = panel_x + layout.padding
+        if layout.search_w:
+            search_x = round(panel_x + (layout.panel_w - layout.search_w) / 2)
+            search_rect = (search_x, chrome_y, float(layout.search_w), float(chrome_h))
+            if search_active:
+                search_clear_rect = _search_clear_rect(
+                    search_rect,
+                    round(BUTTON_ICON_SIZE * layout.icon_scale),
+                    round(SEARCH_ICON_INSET * layout.icon_scale),
+                )
+    else:
+        strip_x = left_x + (layout.icon_slot_w if layout.show_icon else 0)
+        # The search pill sits after the scope button on the chrome band, so it
+        # centers with them; the strip starts past its slot.
+        if layout.search_w:
+            search_rect = (float(strip_x), float(chrome_y), float(layout.search_w), float(chrome_h))
+            if search_active:
+                search_clear_rect = _search_clear_rect(
+                    search_rect,
+                    round(BUTTON_ICON_SIZE * layout.icon_scale),
+                    round(SEARCH_ICON_INSET * layout.icon_scale),
+                )
+            strip_x += layout.search_slot_w
     # The empty scope's message sits flush at the strip's start, where the
     # view buttons would sit; it carries no hit target.
     placeholder_rect: Rect | None = None
     if layout.placeholder_w:
-        placeholder_rect = (strip_x, chrome_y, layout.placeholder_w, chrome_h)
+        placeholder_rect = (strip_x, view_y, layout.placeholder_w, chrome_h)
     grip_right = panel_x + layout.panel_w - layout.padding - layout.grip_w
     compact_right = grip_right - layout.grip_gap
     compact_rect = (
@@ -566,9 +642,9 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
     if layout.compact:
         menu_rect = (strip_x, chrome_y, layout.menu_w, chrome_h)
     else:
-        # The tabs top-align in the row; the shared tree-label row sits
-        # under them in the grouped scopes.
-        tab_y = button_y + (layout.size - layout.tab_h)
+        # The tabs bottom-align in the row; the shared tree-card band sits
+        # above them in the grouped scopes.
+        tab_y = button_y
         button_x = strip_x - layout.scroll_x
         for index, width in enumerate(layout.widths):
             rects.append((button_x, tab_y, width, layout.tab_h))
@@ -602,15 +678,21 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
     if search_rect is not None:
         hits.append(HitEntry(HitKind.SEARCH, search_rect))
     hits.append(HitEntry(HitKind.ADD, add_rect))
-    # In the grouped scopes each tree card's band answers above its group's
-    # buttons, carrying the run's start and length so its drag lifts the
-    # whole group; the tabs follow, then the strip band and the backdrop.
+    # In the grouped scopes each tree card's band sits above its group's
+    # buttons and answers ahead of them, carrying the run's start and length
+    # so its drag lifts the whole group; the tabs follow, then the strip band
+    # and the backdrop.
     for start, length in layout.spans:
         first, last = rects[start], rects[start + length - 1]
         hits.append(
             HitEntry(
                 HitKind.GROUP,
-                (first[0], float(button_y), last[0] + last[2] - first[0], float(layout.group_label_h)),
+                (
+                    first[0],
+                    float(button_y + layout.size - layout.group_label_h),
+                    last[0] + last[2] - first[0],
+                    float(layout.group_label_h),
+                ),
                 start,
                 length,
             )

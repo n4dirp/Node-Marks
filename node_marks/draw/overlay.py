@@ -175,6 +175,7 @@ def draw_node_marks() -> None:
     layout_kwargs = dict(
         scope=scope,
         compact=compact,
+        two_rows=settings.overlay_layout == "TWO_ROWS",
         show_list_menu=bool(settings.show_list_menu_button) and not compact,
         show_scope_button=bool(settings.show_scope_button),
         show_move_button=bool(settings.show_move_button),
@@ -321,9 +322,7 @@ def draw_node_marks() -> None:
     state.frame = OverlayFrame(hits=hits, panel_rect=panel_rect, strip_rect=placed.strip_rect)
     # Narrowest Max Width that still fits the pinned chrome (plus one tab
     # when views exist); the edge resize drag floors at it.
-    state.min_max_width = int(
-        round((layout.panel_w - layout.strip_w + (layout.tab_h if layout.widths else 0)) / ui_scale)
-    )
+    state.min_max_width = int(round((layout.chrome_min_w + (layout.tab_h if layout.widths else 0)) / ui_scale))
     # Drop view targets the shrunken list no longer names.
     if (hovered_index := _view_index(state.hovered)) is not None and hovered_index >= len(views):
         state.hovered = None

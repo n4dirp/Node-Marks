@@ -355,6 +355,7 @@ class NODEMARKS_PT_size(_NodeMarksPanel):
 
         col = layout.column()
         col.enabled = state.enabled
+        col.prop(settings, "overlay_layout", text="Layout")
         col.prop(settings, "widget_scale", text="Scale")
         col.prop(settings, "max_width", text="Max Width")
         col.prop(settings, "max_button_width", text="Tabs Width")

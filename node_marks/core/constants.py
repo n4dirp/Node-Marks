@@ -12,9 +12,9 @@ BUTTON_TEXT_PADDING: int = 8
 VIEW_IDX_CHIP_INSET: int = 3
 
 BUTTON_GAP: int = 5
-VIEW_BUTTON_GAP: int = 3
-BUTTON_GROUP_GAP: int = 1
-BUTTON_LINE_GAP: int = 1
+VIEW_BUTTON_GAP: int = 4
+BUTTON_GROUP_GAP: int = 2
+BUTTON_LINE_GAP: int = 2
 DEFAULT_MAX_BUTTON_WIDTH: int = 150
 MIN_MAX_BUTTON_WIDTH: int = BUTTON_SIZE + 2 * BUTTON_TEXT_PADDING
 # Width cap for the whole overlay widget, in interface-scale units; a wide

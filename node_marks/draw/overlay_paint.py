@@ -225,14 +225,14 @@ def _paint_group_cards(
     views,
     settings,
     theme: ButtonTheme,
-    button_y: float,
+    card_y: float,
     group_label_h: float,
     tree_ptr: int,
     hovered_group: int | None = None,
     pressed_group: int | None = None,
     skip_indices: Sequence[int] = (),
 ) -> None:
-    """Paint a mode-tinted card under each tree's run of buttons.
+    """Paint a mode-tinted card above each tree's run of buttons.
 
     The card spans its group's buttons so the shared label centers inside it.
     The card the editor's shown tree belongs to brightens its fill, a hovered
@@ -256,9 +256,9 @@ def _paint_group_cards(
             is_hovered=start == hovered_group,
             is_pressed=start == pressed_group,
         )
-        _draw_filled_rounded_rect(card_x, button_y, card_w, group_label_h, card_radius, card_color)
+        _draw_filled_rounded_rect(card_x, card_y, card_w, group_label_h, card_radius, card_color)
         _draw_rounded_rect_border(
-            card_x, button_y, card_w, group_label_h, card_radius, _alpha_mul(theme.tool_border, 0.5), 0.5
+            card_x, card_y, card_w, group_label_h, card_radius, _alpha_mul(theme.tool_border, 0.5), 0.5
         )
 
 
@@ -321,7 +321,7 @@ def _paint_group_labels(
     skip_indices: Sequence[int] = (),
     icon_scale: float | None = None,
 ) -> None:
-    """Paint the shared tree label under each run of same-tree buttons.
+    """Paint the shared tree label above each run of same-tree buttons.
 
     *vis_x0* and *vis_x1* bound the strip's visible band while it is clipped;
     the label then centers inside the part of its card that stays on screen,
@@ -404,9 +404,11 @@ def _paint_dragged_group(
     base_color = _view_mode_color(views[start], settings)
     card_color = _group_card_color(base_color, is_pressed=True)
     shadow_offset = round(1 * widget_scale)
+    # The shadow falls beneath the tabs, the block's bottom edge.
+    tab_y = preview_y - group_label_gap - tab_h
     _draw_filled_rounded_rect(
         preview_x + theme.radius,
-        preview_y - shadow_offset,
+        tab_y - shadow_offset,
         card_w - 2 * theme.radius,
         shadow_offset,
         0,
@@ -439,7 +441,6 @@ def _paint_dragged_group(
         )
     drag_fill, drag_text = interaction_colors(True, True, theme, ButtonChrome.TAB)
     chip_h, chip_font_scale = _chip_metrics(widget_scale, tab_h)
-    tab_y = preview_y + group_label_h + group_label_gap
     for offset in range(length):
         index = start + offset
         rect = rects[index]
@@ -678,6 +679,18 @@ def paint_panel(frame: OverlayPaintFrame) -> None:
         0.5 * frame.ui_scale,
     )
     _draw_filled_rounded_rect(panel_x, panel_y, panel_w, panel_h, theme.panel_radius, theme.panel_bg)
+    if layout.two_rows:
+        # A hairline divides the toolbar band from the saved-view band.
+        sep_y = float(panel_y) + layout.padding + layout.size + layout.row_gap / 2
+        sep_h = max(1.0, round(frame.widget_scale))
+        _draw_filled_rounded_rect(
+            float(panel_x) + layout.padding,
+            sep_y - sep_h / 2,
+            panel_w - 2 * layout.padding,
+            sep_h,
+            0,
+            _alpha_mul(theme.panel_border, PANEL_OUTLINE_DIM),
+        )
     if not state.dragging:
         # The outline reads at full strength while the cursor hovers the panel
         # or works it, and recedes elsewhere, so the frame stops competing
@@ -718,6 +731,8 @@ def paint_strip(frame: OverlayPaintFrame) -> None:
     button_y = placed.button_y
     spans = layout.spans
     group_label_h = layout.group_label_h
+    # The card band tops the view band, one gap above the bottom-aligned tabs.
+    card_y = float(button_y + layout.size - group_label_h)
     tab_specs = layout.tab_specs
     chip_texts = layout.chip_texts
     chip_widths = layout.chip_widths
@@ -788,7 +803,7 @@ def paint_strip(frame: OverlayPaintFrame) -> None:
                 paint_views,
                 settings,
                 theme,
-                float(button_y),
+                card_y,
                 float(group_label_h),
                 tree_ptr,
                 hovered_group,
@@ -820,7 +835,7 @@ def paint_strip(frame: OverlayPaintFrame) -> None:
                 paint_views,
                 theme,
                 widget_scale,
-                float(button_y),
+                card_y,
                 float(group_label_h),
                 settings,
                 clip_x0,
