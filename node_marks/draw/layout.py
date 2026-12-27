@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from math import floor
+from math import ceil, floor
 
 from ..core.buttons import _chip_height, _fit_row_width, _group_gaps, _group_spans, _reveal_scroll, _scroll_clamp
 from ..core.constants import (
@@ -25,10 +25,12 @@ from ..core.constants import (
     BUTTON_TEXT_PADDING,
     FONT_SIZE,
     GROUP_CARD_HEIGHT,
+    GROUP_CARD_LABEL_INSET,
     SEARCH_BAR_MAX_WIDTH,
     SEARCH_BAR_MIN_WIDTH,
     SEARCH_ICON_INSET,
     SUB_LABEL_FONT_SIZE,
+    TREE_CARD_ICON_GAP,
     VIEW_BUTTON_GAP,
     VIEW_IDX_CHIP_INSET,
 )
@@ -37,6 +39,7 @@ from .button_chrome import (
     ButtonChrome,
     ButtonContent,
     ButtonSpec,
+    _half_glyph_size,
     _measure_text,
     content_width,
     menu_arrow_slot,
@@ -174,6 +177,19 @@ def _arrow_group_w(widget_scale: float, icon_scale: float) -> int:
     return icon_w + max(1, round(BUTTON_GAP * widget_scale)) + max(1, round(icon_w / 2))
 
 
+def _group_card_width(label: str, sub_font_size: int, widget_scale: float, icon_scale: float, measure: Measure) -> int:
+    """Return the width a group card needs to paint *label* whole.
+
+    The label width carries the painted inset on both sides plus the mode
+    icon and its gap, reserved whether or not the tree has an icon, matching
+    the budget the group-label paint truncates to. A short view name thus
+    cannot leave its tree's card narrower than the tree name it carries.
+    """
+    icon_size = _half_glyph_size(icon_scale, widget_scale)
+    icon_gap = max(1, round(TREE_CARD_ICON_GAP * widget_scale))
+    return ceil(measure(label, sub_font_size)) + 2 * GROUP_CARD_LABEL_INSET + icon_size + icon_gap
+
+
 def _compute_layout(
     views: Sequence,
     tree_keys: Sequence[int],
@@ -197,14 +213,16 @@ def _compute_layout(
     icon_scale: float | None = None,
     show_search_bar: bool = False,
     search_no_match: bool = False,
+    tree_labels: Sequence[str] = (),
 ) -> OverlayLayout | None:
     """Return the measured row fitted into *available_w*, or None when nothing fits.
 
     *framed_position* and *framed_label* name the view the editor currently
     frames, for Compact Mode's list button; *tree_keys* groups the views by
-    owning tree for the grouped scopes. None means not even the pinned chrome
-    fits, so the caller draws nothing. The tree name draws in a card outside
-    the row and plays no part in this layout.
+    owning tree for the grouped scopes, and *tree_labels* aligns with the
+    views to name each group. None means not even the pinned chrome fits, so
+    the caller draws nothing. The side tree-name card draws outside the row
+    and plays no part in this layout.
     """
     font_size = max(1, int(FONT_SIZE * widget_scale))
     sub_font_size = max(1, round(SUB_LABEL_FONT_SIZE * widget_scale))
@@ -268,6 +286,23 @@ def _compute_layout(
             group_gap = max(1, round(BUTTON_GROUP_GAP * widget_scale))
             gaps = _group_gaps(list(tree_keys), view_gap, group_gap)
             spans = _group_spans(list(tree_keys))
+    if grouped and spans and len(tree_labels) == len(widths):
+        # A short-named run leaves its card too narrow for the tree name:
+        # share the deficit across the run's buttons so the card fits the
+        # name whole. The Tabs Width cap bounds view labels only, so a card
+        # may pass it when the name needs the room.
+        for start, length in spans:
+            label = tree_labels[start]
+            if not label:
+                continue
+            required_w = _group_card_width(label, sub_font_size, widget_scale, icon_eff, measure)
+            card_w = sum(widths[start : start + length]) + sum(gaps[start : start + length - 1])
+            deficit = required_w - card_w
+            if deficit <= 0:
+                continue
+            share, remainder = divmod(deficit, length)
+            for offset in range(length):
+                widths[start + offset] += share + (1 if offset < remainder else 0)
     # The scope button anchors the row's start; a missing texture drops the slot.
     icon_sublabel = {"TREE": "Current", "SUB_TYPE": "Sub", "SAME_TYPE": "Type", "ALL_TYPES": "All"}.get(scope)
     scope_spec: ButtonSpec | None = None

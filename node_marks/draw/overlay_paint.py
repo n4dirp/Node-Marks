@@ -20,6 +20,7 @@ from ..core.constants import (
     DEFAULT_MAX_WIDGET_WIDTH,
     FONT_ID,
     FONT_SIZE,
+    GROUP_CARD_LABEL_INSET,
     PANEL_OUTLINE_DIM,
     SCROLL_BAR_ALPHA,
     SCROLL_BAR_HEIGHT,
@@ -177,11 +178,19 @@ def _paint_tab(
         icon_scale,
     )
     x, y, width, height = rect
-    label_x = x + text_padding
+    # A button widened past its label for its tree's card centers the label
+    # in the room after the chip, splitting the extra room on both sides of
+    # the label; the chip itself keeps its inset.
+    font_size = max(1, int(FONT_SIZE * widget_scale))
+    chip_inset = round(VIEW_IDX_CHIP_INSET * widget_scale) if chip_text else 0
+    leading_w = chip_inset + chip_w + text_padding if chip_text else text_padding
+    natural_w = leading_w + _measure_text(spec.label, font_size) + text_padding
+    shift = max(0.0, (width - natural_w) / 2)
+    label_x = x + text_padding + shift
     if chip_text:
         # The chip leads the button at its inset; the text keeps the text
         # padding beside it and at the trailing edge.
-        chip_x = x + round(VIEW_IDX_CHIP_INSET * widget_scale)
+        chip_x = x + chip_inset
         # Floor so the chip keeps a constant offset in its button as the panel moves.
         chip_y = floor(y + height / 2 - chip_h / 2)
         chip_radius = max(1.0, theme.radius * 0.9)
@@ -200,7 +209,7 @@ def _paint_tab(
             widget_scale,
             font_scale=chip_font_scale,
         )
-        label_x = chip_x + chip_w + text_padding
+        label_x = chip_x + chip_w + text_padding + shift
     _draw_button_label(
         (label_x, y, width - (label_x - x) - text_padding, height),
         spec.label,
@@ -333,7 +342,7 @@ def _paint_group_labels(
         if _span_is_skipped((start, length), skip_indices):
             continue
         first, last = rects[start], rects[start + length - 1]
-        gap = 4
+        gap = GROUP_CARD_LABEL_INSET
         group_x = first[0] + gap
         group_right = last[0] + last[2] - gap
         if vis_x0 is not None:

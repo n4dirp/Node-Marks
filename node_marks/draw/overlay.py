@@ -44,6 +44,7 @@ from ..core.views import (
     _tree_mode_texture,
     _view_matches_query,
     _view_tree,
+    _view_tree_label,
 )
 from .button_chrome import (
     ButtonChrome,
@@ -165,10 +166,12 @@ def draw_node_marks() -> None:
             menu_visible = state.anim_target_rect
         framed_position, framed_view = _compact_menu_view(views, region, tree, menu_visible, ui_scale)
     tree_keys = []
+    tree_labels = []
     if scope != "TREE" and not compact:
         for view in views:
             owner_tree = _view_tree(view)
             tree_keys.append(owner_tree.as_pointer() if owner_tree is not None else 0)
+            tree_labels.append(_view_tree_label(view))
     layout_kwargs = dict(
         scope=scope,
         compact=compact,
@@ -192,6 +195,7 @@ def draw_node_marks() -> None:
     layout = _compute_layout(
         views=views,
         tree_keys=tree_keys,
+        tree_labels=tree_labels,
         scroll_x=state.scroll_x,
         reveal_index=None if compact else state.reveal_index,
         **layout_kwargs,
@@ -276,6 +280,7 @@ def draw_node_marks() -> None:
         preview_layout = _compute_layout(
             views=preview_views,
             tree_keys=preview_keys,
+            tree_labels=[tree_labels[index] for index in preview_order] if tree_labels else [],
             scroll_x=state.scroll_x,
             reveal_index=None,
             **layout_kwargs,
