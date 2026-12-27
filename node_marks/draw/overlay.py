@@ -180,7 +180,9 @@ def draw_node_marks() -> None:
         show_move_button=bool(settings.show_move_button),
         scope_icon_available=_get_icon_texture("scope") is not None,
         show_compact_button=(
-            _get_icon_texture("fullscreen_enter") is not None and _get_icon_texture("fullscreen_exit") is not None
+            bool(settings.show_compact_toggle)
+            and _get_icon_texture("fullscreen_enter") is not None
+            and _get_icon_texture("fullscreen_exit") is not None
         ),
         icon_scale=icon_scale,
         show_trees_button=bool(settings.show_trees_button),

@@ -335,6 +335,7 @@ class NODEMARKS_PT_objects(_NodeMarksPanel):
         sub.prop(settings, "show_search_bar", text="Search Box")
         sub.prop(settings, "show_list_menu_button", text="View List")
 
+        col.prop(settings, "show_compact_toggle", text="Compact Toggle")
         col.prop(settings, "show_move_button", text="Move Handle")
 
 
@@ -409,8 +410,8 @@ class NODEMARKS_PT_options(_NodeMarksPanel):
 
         sub = layout.column(heading="Saving", align=True)
         sub.prop(settings, "use_auto_labels", text="Auto Labels")
-        sub.prop(settings, "use_rename_after_save", text="Rename after Save")
-        sub.prop(settings, "use_sort_on_save", text="Sort on Save")
+        sub.prop(settings, "use_rename_after_save", text="Rename the View")
+        sub.prop(settings, "use_sort_on_save", text="Sort Views")
 
 
 def draw_node_marks_header_button(self, context) -> None:

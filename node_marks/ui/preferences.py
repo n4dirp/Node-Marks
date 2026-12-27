@@ -181,6 +181,13 @@ class NODEMARKS_PG_settings(PropertyGroup):
         update=_update_redraw,
     )
 
+    show_compact_toggle: BoolProperty(
+        name="Compact Toggle",
+        description="Show a button switching the overlay between the view buttons and Compact Mode",
+        default=True,
+        update=_update_redraw,
+    )
+
     show_list_menu_button: BoolProperty(
         name="List Menu Button",
         description="Show a menu button listing the saved views",
