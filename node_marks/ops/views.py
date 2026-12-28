@@ -174,7 +174,7 @@ class NODEMARKS_OT_save_view(Operator):
             if preferences.settings.use_sort_on_save:
                 # Sort on Save reorders the scope's views around the new one;
                 # the helper keeps the selection on it at its sorted slot.
-                _sort_listed_views(context, scene, tree, space)
+                _sort_listed_views(context, scene, tree, space, preferences.settings.sort_on_save_by)
         if area is not None:
             # Scroll this editor's strip to the new button when it overflows.
             _reveal_view_button(context, area, space, view)

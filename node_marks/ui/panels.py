@@ -120,7 +120,13 @@ class NODEMARKS_PT_panel(_NodeMarksPanel):
     bl_label = "Node Marks"
 
     def draw(self, context):
-        pass
+        layout = self.layout
+        layout.use_property_split = True
+        layout.use_property_decorate = False
+
+        row = layout.row(heading="Switch Editor")
+        row.menu("NODEMARKS_MT_tree_menu", text="Node Trees", icon="NODETREE")
+        layout.operator("nodemarks.save_view", text="Save View", icon="ADD")
 
 
 class NODEMARKS_PT_saved_views(_NodeMarksPanel):
@@ -169,25 +175,27 @@ class NODEMARKS_PT_saved_views(_NodeMarksPanel):
         has_active = _active_view(context, scene, tree)[1] is not None
 
         col = row.column(align=True)
-        col.operator("nodemarks.save_view", text="", icon="ADD")
         actions = col.column(align=True)
-        actions.active = has_active
-        actions.operator("nodemarks.delete_view", text="", icon="REMOVE")
+        sub = actions.column(align=True)
+        sub.active = has_active
+        sub.operator("nodemarks.delete_view", text="", icon="REMOVE")
+        actions.menu("NODEMARKS_MT_view_actions", text="", icon="DOWNARROW_HLT")
+
         actions.separator()
         actions.operator("nodemarks.move_view_up", text="", icon="TRIA_UP")
         actions.operator("nodemarks.move_view_down", text="", icon="TRIA_DOWN")
 
         # Tree- and scene-wide actions gate themselves through their polls,
         # so the menu stays reachable without a selection.
-        col.separator()
-        col.menu("NODEMARKS_MT_view_actions", text="", icon="DOWNARROW_HLT")
+        # col.separator()
 
         if not visible:
             layout.label(text=empty_text, icon="INFO")
         else:
             row = layout.row(align=True)
-            row.operator("nodemarks.restore_view", text="Restore View", icon="PLAY")
-            row.operator("nodemarks.update_view", text="", icon="FILE_REFRESH")
+            row.menu("NODEMARKS_MT_view_list", text="", icon="RADIOBUT_ON")
+            row.operator("nodemarks.restore_view", text="Restore View")
+            layout.operator("nodemarks.update_view", text="Update View", icon="FILE_REFRESH")
 
 
 class NODEMARKS_PT_view_details(_NodeMarksPanel):
@@ -366,6 +374,7 @@ class NODEMARKS_PT_size(_NodeMarksPanel):
         col = layout.column()
         col.enabled = state.enabled
         col.prop(settings, "overlay_layout", text="Layout")
+        col = col.column(align=True)
         col.prop(settings, "widget_scale", text="Scale")
         col.prop(settings, "max_width", text="Max Width")
         col.prop(settings, "max_button_width", text="Tabs Width")
@@ -413,16 +422,20 @@ class NODEMARKS_PT_options(_NodeMarksPanel):
             return
         layout = self.layout
 
-        layout.prop(settings, "use_animations", text="Animations")
+        sub = layout.column(heading="Saving Views", align=True)
+        sub.prop(settings, "use_auto_labels", text="Auto Labels")
+        sub.prop(settings, "use_rename_after_save", text="Set Label")
+        sub.prop(settings, "use_sort_on_save", text="Sort Views")
+        if settings.use_sort_on_save:
+            sub.prop(settings, "sort_on_save_by", text="Sort By")
+
+        col = layout.column(heading="Restore View", align=True)
+        col.prop(settings, "use_animations", text="Animation Effects")
+
         layout.prop(settings, "view_drag_action", text="Drag Action")
 
         col = layout.column(heading="Menus", align=True)
         col.prop(settings, "show_menu_counts", text="Item Counts")
-
-        sub = layout.column(heading="Saving", align=True)
-        sub.prop(settings, "use_auto_labels", text="Auto Labels")
-        sub.prop(settings, "use_rename_after_save", text="Rename the View")
-        sub.prop(settings, "use_sort_on_save", text="Sort Views")
 
 
 def draw_node_marks_header_button(self, context) -> None:

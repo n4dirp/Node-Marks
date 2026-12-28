@@ -20,6 +20,7 @@ from ..ops.views import (
     _EXTRA_KEYMAP_BINDINGS,
     _SCOPE_ITEMS,
     _SHORTCUT_NUMBER_KEYS,
+    _SORT_BY_ITEMS,
     _extra_keymap_items,
     _view_shortcut_items,
 )
@@ -172,6 +173,13 @@ class NODEMARKS_PG_settings(PropertyGroup):
         name="Sort on Save",
         description="Sort the saved views after saving a new view",
         default=False,
+    )
+
+    sort_on_save_by: EnumProperty(
+        name="Sort By",
+        description="Criterion used to sort the saved views when Sort on Save is on",
+        items=_SORT_BY_ITEMS,
+        default="LABEL",
     )
 
     show_move_button: BoolProperty(

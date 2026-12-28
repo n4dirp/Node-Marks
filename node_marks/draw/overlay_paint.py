@@ -679,18 +679,6 @@ def paint_panel(frame: OverlayPaintFrame) -> None:
         0.5 * frame.ui_scale,
     )
     _draw_filled_rounded_rect(panel_x, panel_y, panel_w, panel_h, theme.panel_radius, theme.panel_bg)
-    if layout.two_rows:
-        # A hairline divides the toolbar band from the saved-view band.
-        sep_y = float(panel_y) + layout.padding + layout.size + layout.row_gap / 2
-        sep_h = max(1.0, round(frame.widget_scale))
-        _draw_filled_rounded_rect(
-            float(panel_x) + layout.padding,
-            sep_y - sep_h / 2,
-            panel_w - 2 * layout.padding,
-            sep_h,
-            0,
-            _alpha_mul(theme.panel_border, PANEL_OUTLINE_DIM),
-        )
     if not state.dragging:
         # The outline reads at full strength while the cursor hovers the panel
         # or works it, and recedes elsewhere, so the frame stops competing
