@@ -25,7 +25,7 @@ OUTLINE_WIDTH: float = 0.75
 # Saved-view strip scrolling: wheel travel per notch as a share of the button
 # size, plus the width of the edge fade that dissolves a cut button.
 SCROLL_WHEEL_STEP: float = 1.5
-SCROLL_FADE_WIDTH: int = 20
+SCROLL_FADE_WIDTH: int = 8
 SCROLL_BAR_HEIGHT: int = 2
 SCROLL_BAR_THUMB_MIN: int = 6
 SCROLL_BAR_ALPHA: float = 0.2

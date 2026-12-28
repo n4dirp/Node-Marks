@@ -22,6 +22,8 @@ class HitKind(StrEnum):
     ``STRIP`` is the clipped band the view buttons scroll in, and ``PANEL``
     the backdrop behind the whole row. ``TREE_CARD`` is the tree-name card
     beside the panel; its release click frames every node of the tree.
+    ``TREE_CARD_PIN`` is the pin icon inside the card, ahead of the card in
+    priority order; its release click unpins the tree instead.
     ``SEARCH`` is the search pill and ``SEARCH_CLEAR`` its clear-query
     button; the clear button sits inside the pill, so its entry leads the
     pill's in the priority order. ``COMPACT_TOGGLE`` is the button before
@@ -39,6 +41,7 @@ class HitKind(StrEnum):
     STRIP = "strip"
     PANEL = "panel"
     TREE_CARD = "tree_card"
+    TREE_CARD_PIN = "tree_card_pin"
     SEARCH = "search"
     SEARCH_CLEAR = "search_clear"
 

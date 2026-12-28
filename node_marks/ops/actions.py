@@ -115,6 +115,11 @@ class OverlayActionDispatcher:
             settings = preferences.settings
             settings.use_compact_mode = not settings.use_compact_mode
 
+    def _unpin_tree(self, context, area, space, region) -> None:
+        """Unpin the editor's tree via the tree chip's pin button."""
+        if space is not None and getattr(space, "pin", False):
+            space.pin = False
+
     def _focus_tree(self, context, area, space, region, tree) -> None:
         """Frame every node of the tree the editor shows, eased like a restore.
 

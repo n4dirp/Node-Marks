@@ -620,6 +620,7 @@ class NODEMARKS_OT_navigate(Operator):
                 HitKind.ADD,
                 HitKind.COMPACT_TOGGLE,
                 HitKind.TREE_CARD,
+                HitKind.TREE_CARD_PIN,
             ):
                 state.pressed = _target_of(hit)
                 self._pressed_area_ptr = area.as_pointer()
@@ -692,6 +693,8 @@ class NODEMARKS_OT_navigate(Operator):
                         self._actions._open_menu(context, area, space, region, "NODEMARKS_MT_tree_menu", "tree menu")
                     elif pressed[0] is HitKind.TREE_CARD:
                         self._actions._focus_tree(context, area, space, region, tree)
+                    elif pressed[0] is HitKind.TREE_CARD_PIN:
+                        self._actions._unpin_tree(context, area, space, region)
                 area.tag_redraw()
                 return {"RUNNING_MODAL"}
             if (

@@ -37,6 +37,13 @@ def test_hit_test_uses_priority_order() -> None:
     assert _hit_test([view, group], 5.0, 5.0) is view
 
 
+def test_tree_card_pin_leads_the_card_in_priority_order() -> None:
+    pin = HitEntry(HitKind.TREE_CARD_PIN, (80.0, 0.0, 16.0, 20.0))
+    card = HitEntry(HitKind.TREE_CARD, (0.0, 0.0, 100.0, 20.0))
+    assert _hit_test([pin, card], 88.0, 10.0) is pin
+    assert _hit_test([pin, card], 40.0, 10.0) is card
+
+
 def test_scrolled_view_requires_the_visible_strip_band() -> None:
     view = HitEntry(HitKind.VIEW, (0.0, 0.0, 20.0, 10.0), 1)
     strip = HitEntry(HitKind.STRIP, (0.0, 0.0, 5.0, 10.0))

@@ -501,6 +501,7 @@ def _paint_tree_card(
     font_size: int,
     card_pad: int,
     highlight: bool = False,
+    pin_highlight: bool = False,
 ) -> None:
     """Paint the tree-name card: a panel-chrome card beside the widget.
 
@@ -510,7 +511,9 @@ def _paint_tree_card(
     hugs the left inset and the pin icon hugs the right inset as the state
     marker, with the tree name centered in the room between them, dimmed as
     quiet text; the outline and text light up under the cursor or while the
-    click is held, like the other interactive chrome.
+    click is held, like the other interactive chrome. The pin is a button of
+    its own: it lights up at full strength while hovered or held, and its
+    release unpins the tree.
     """
     x, y, width, height = rect
     _draw_rounded_rect_border(
@@ -546,10 +549,12 @@ def _paint_tree_card(
             icon_scale,
         )
     if pinned:
+        pin_alpha = 1.0 if pin_highlight else TREE_CHIP_TEXT_ALPHA
+        pin_color = _alpha_mul(_contrasting_color(theme.panel_bg), pin_alpha)
         _paint_glyph(
             (x + width - card_pad - pin_size, center_y - pin_size / 2, pin_size, pin_size),
             "pinned",
-            value_color,
+            pin_color,
             icon_scale,
         )
     text_left = x + card_pad + icon_size + icon_gap
@@ -900,6 +905,7 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
         # The card lights up under the cursor or while its click is held; its
         # release frames every node of the tree the card names.
         card_highlight = state.hovered == (HitKind.TREE_CARD, None) or state.pressed == (HitKind.TREE_CARD, None)
+        pin_highlight = state.hovered == (HitKind.TREE_CARD_PIN, None) or state.pressed == (HitKind.TREE_CARD_PIN, None)
         _paint_tree_card(
             frame.tree_card_rect,
             frame.tree_card_text,
@@ -911,6 +917,7 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
             layout.font_size,
             layout.padding,
             card_highlight,
+            pin_highlight,
         )
     placeholder_rect = placed.placeholder_rect
     if placeholder_rect is not None:

@@ -225,6 +225,7 @@ def draw_node_marks() -> None:
     tree_card_text = ""
     tree_card_icon = ""
     tree_card_rect: Rect | None = None
+    tree_card_pin_rect: Rect | None = None
     if settings.show_tree_name and tree_label:
         dock_position = _current_position(settings)
         safe = _get_safe_bounds(area, region)
@@ -257,6 +258,16 @@ def draw_node_marks() -> None:
                 card_margin_bottom,
             )
             tree_card_rect = (origin_x, origin_y, card_w, card_h)
+            if tree_pinned:
+                # The pin glyph answers its own clicks ahead of the card, so
+                # a release on it unpins instead of framing the tree.
+                pin_size = max(1, round(BUTTON_ICON_SIZE * ui_scale))
+                tree_card_pin_rect = (
+                    origin_x + card_w - card_pad - pin_size,
+                    origin_y + card_h / 2 - pin_size / 2,
+                    pin_size,
+                    pin_size,
+                )
 
     # While a drag-reorder runs the strip reflows live around the lifted
     # button or group: the preview order drops the source from its slot and
@@ -313,9 +324,12 @@ def draw_node_marks() -> None:
         state.scroll_max = scroll_max
     hits = placed.hits
     # The tree-name card answers its own click beside the panel; it carries
-    # no index, so the release branch resolves the tree from the editor.
+    # no index, so the release branch resolves the tree from the editor. The
+    # pin glyph leads the card so a click on it unpins instead of framing.
+    if tree_card_pin_rect is not None:
+        hits = hits + (HitEntry(HitKind.TREE_CARD_PIN, tree_card_pin_rect),)
     if tree_card_rect is not None:
-        hits = placed.hits + (HitEntry(HitKind.TREE_CARD, tree_card_rect),)
+        hits = hits + (HitEntry(HitKind.TREE_CARD, tree_card_rect),)
     state.hits = hits
     state.panel_rect = panel_rect
     state.frame = OverlayFrame(hits=hits, panel_rect=panel_rect, strip_rect=placed.strip_rect)
