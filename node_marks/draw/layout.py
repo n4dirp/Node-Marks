@@ -104,7 +104,6 @@ class OverlayLayout:
     tab_specs: list[ButtonSpec]
     chip_texts: list[str]
     chip_widths: list[int]
-    chip_gap: int
     widths: list[int]
     gaps: list[int]
     spans: list[tuple[int, int]]
@@ -254,7 +253,6 @@ def _compute_layout(
         chip_texts = [str(index + 1) if label != str(index + 1) else "" for index, label in enumerate(labels)]
     else:
         chip_texts = ["" for _label in labels]
-    chip_gap = round(6 * widget_scale)
     chip_pad = round(3 * widget_scale)
     chip_inset = round(VIEW_IDX_CHIP_INSET * widget_scale)
     # The chip never narrows below its height, so a single digit stays square.
@@ -367,14 +365,17 @@ def _compute_layout(
         if menu_chip_text
         else 0
     )
-    menu_chip_total = menu_chip_w + (chip_gap if menu_chip_text else 0)
+    # The compact list button's chip leads like a tab's: inset from the
+    # button's edge, then the text padding before the label.
+    menu_chip_total = menu_chip_w + (text_padding if menu_chip_text else 0)
+    menu_left = chip_inset if menu_chip_text else text_padding
     menu_text_w = 0
     if menu_label:
         # Measure at the full font size, so the box always fits its text.
         menu_text_w = round(
             content_width(ButtonSpec(content=ButtonContent.TEXT, label=menu_label), widget_scale, measure)
         )
-        menu_w = padding + menu_chip_total + menu_text_w + menu_arrow_slot(widget_scale)
+        menu_w = menu_left + menu_chip_total + menu_text_w + menu_arrow_slot(widget_scale)
     placeholder_label = ""
     if not compact and not views:
         if search_no_match:
@@ -421,7 +422,7 @@ def _compute_layout(
             )
             room_w = available_w - icon_slot_w - (base_chrome_w - size)
             if room_w < menu_w:
-                text_budget = room_w - menu_arrow_slot(widget_scale) - padding - menu_chip_total
+                text_budget = room_w - menu_arrow_slot(widget_scale) - menu_left - menu_chip_total
                 if text_budget < font_size:
                     menu_label = ""
                     menu_w = size
@@ -435,7 +436,7 @@ def _compute_layout(
                                 ButtonSpec(content=ButtonContent.TEXT, label=menu_label), widget_scale, measure
                             )
                         )
-                        menu_w = padding + menu_chip_total + menu_text_w + menu_arrow_slot(widget_scale)
+                        menu_w = menu_left + menu_chip_total + menu_text_w + menu_arrow_slot(widget_scale)
         chrome_w = (
             2 * padding + menu_w + trees_slot_w + button_gap + add_w + compact_gap + compact_w + grip_gap + grip_w
         )
@@ -564,7 +565,6 @@ def _compute_layout(
         tab_specs=tab_specs,
         chip_texts=chip_texts,
         chip_widths=chip_widths,
-        chip_gap=chip_gap,
         widths=widths,
         gaps=gaps,
         spans=spans,

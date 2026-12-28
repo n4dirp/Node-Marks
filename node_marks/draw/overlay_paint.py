@@ -988,30 +988,45 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
             icon_scale,
         )
         if layout.menu_label:
-            chip_x = menu_rect[0] + layout.padding
-            label_x = chip_x
+            # The chip leads like a tab's: inset from the button's edge, with
+            # the text padding on both sides of the label (the arrow slot
+            # closes the right side).
+            chip_inset = round(VIEW_IDX_CHIP_INSET * widget_scale) if layout.menu_chip_text else 0
+            label_x = (
+                menu_rect[0] + chip_inset + layout.menu_chip_w + layout.text_padding
+                if layout.menu_chip_text
+                else menu_rect[0] + layout.text_padding
+            )
             if layout.menu_chip_text:
+                chip_x = menu_rect[0] + chip_inset
                 chip_h, chip_font_scale = _chip_metrics(widget_scale, menu_rect[3])
                 chip_y = floor(menu_rect[1] + menu_rect[3] / 2 - chip_h / 2)
-                chip_fill = _alpha_mul(_contrasting_color(colors.menu_fill, theme.panel_bg), 0.05)
-                _draw_filled_rounded_rect(
-                    chip_x, chip_y, layout.menu_chip_w, chip_h, max(1.0, theme.radius * 0.6), chip_fill
-                )
+                chip_radius = max(1.0, theme.radius * 0.9)
+                chip_filled = layout.menu_chip_text.isdigit() and int(layout.menu_chip_text) < 9
+                chip_highlight = state.hovered == (HitKind.MENU, None) or state.pressed == (HitKind.MENU, None)
+                chip_color = menu_text if layout.menu_is_current or chip_highlight else _alpha_mul(menu_text, 0.65)
+                if chip_filled:
+                    chip_fill = (0.0, 0.0, 0.0, 0.35) if layout.menu_is_current else (0.0, 0.0, 0.0, 0.45)
+                    _draw_filled_rounded_rect(chip_x, chip_y, layout.menu_chip_w, chip_h, chip_radius, chip_fill)
+                else:
+                    _draw_rounded_rect_border(
+                        chip_x, chip_y, layout.menu_chip_w, chip_h, chip_radius, _alpha_mul(chip_color, 0.15), 1.0
+                    )
                 _draw_button_label(
                     (chip_x, chip_y, layout.menu_chip_w, chip_h),
                     layout.menu_chip_text,
-                    menu_text,
+                    chip_color,
                     theme,
                     widget_scale,
                     font_scale=chip_font_scale,
                 )
-                label_x = chip_x + layout.menu_chip_w + layout.chip_gap
             _draw_button_label(
                 (label_x, menu_rect[1], layout.menu_text_w, menu_rect[3]),
                 layout.menu_label,
                 menu_text,
                 theme,
                 widget_scale,
+                left_align=True,
             )
             # The arrow closes the box at the right edge, like Blender's menu
             # buttons, at the same small padding the chrome buttons use.
