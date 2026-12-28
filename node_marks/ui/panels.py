@@ -344,7 +344,7 @@ class NODEMARKS_PT_objects(_NodeMarksPanel):
 
         col = layout.column(align=True)
         col.prop(settings, "show_trees_button", text="Tree Explorer")
-        col.prop(settings, "show_tree_name", text="Tree Name")
+        col.prop(settings, "show_tree_name", text="Current Tree")
         col.prop(settings, "show_scope_button", text="Views Scope")
 
         col.prop(settings, "show_index_cards", text="Index Cards")

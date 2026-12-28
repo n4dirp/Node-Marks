@@ -328,8 +328,8 @@ class TestLabelIconHalfSize:
             label_icon="mode_geometry",
         )
         # Half of the 16 px glyph, centered on the 20-tall row with the
-        # 4 px gap and 44 px text beside it.
-        assert glyphs == [((22.0, 6.0, 8, 8), "mode_geometry")]
+        # 6 px gap and 44 px text beside it.
+        assert glyphs == [((21.0, 6.0, 8, 8), "mode_geometry")]
 
     def test_icon_follows_the_icon_scale_not_the_widget_scale(self, monkeypatch):
         glyphs = self._record_glyph(monkeypatch)
@@ -343,7 +343,7 @@ class TestLabelIconHalfSize:
             icon_scale=2.0,
             label_icon="mode_geometry",
         )
-        assert glyphs == [((18.0, 2.0, 16, 16), "mode_geometry")]
+        assert glyphs == [((17.0, 2.0, 16, 16), "mode_geometry")]
 
     def test_icon_left_hugs_the_left_edge_and_centers_the_text(self, monkeypatch):
         glyphs: list = []
@@ -365,9 +365,9 @@ class TestLabelIconHalfSize:
             icon_left=True,
         )
         # The icon sits at the left edge; the text centers in the room
-        # after the 8 px icon and 4 px gap: 12 + (100 - 12) / 2 = 56.
+        # after the 8 px icon and 6 px gap: 14 + (100 - 14) / 2 = 57.
         assert glyphs == [((0.0, 6.0, 8, 8), "mode_geometry")]
-        assert centers == [56.0]
+        assert centers == [57.0]
 
 
 class TestPaintContentStacked:

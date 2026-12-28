@@ -36,13 +36,13 @@ PANEL_RADIUS_SCALE: float = 1.1
 PANEL_OUTLINE_DIM: float = 0.5
 
 # Node Tree Cards
-CARD_HIGHLIGHT_MIX: float = 0.15
 CARD_HOVER_MIX: float = 0.1
 CARD_PRESSED_MIX: float = 0.15
 
 GROUP_CARD_HEIGHT: int = 12
 GROUP_CARD_LABEL_INSET: int = 4
-TREE_CARD_ICON_GAP: int = 4
+TREE_CARD_HEIGHT: int = BUTTON_SIZE
+TREE_CARD_ICON_GAP: int = 6
 TREE_CHIP_TEXT_ALPHA: float = 0.7
 
 # Dock margins and snap tolerances.

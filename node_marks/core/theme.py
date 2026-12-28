@@ -13,7 +13,6 @@ from typing import Any
 import bpy
 
 from .constants import (
-    CARD_HIGHLIGHT_MIX,
     CARD_HOVER_MIX,
     CARD_PRESSED_MIX,
     GROUP_TEXT_LUMINANCE_THRESHOLD,
@@ -136,7 +135,7 @@ def _group_label_text_color(card_color: Color, panel_bg: Color) -> RGBA:
     return _contrasting_color(card_color, panel_bg)
 
 
-def _highlight_card_color(color: Color, mix: float = CARD_HIGHLIGHT_MIX) -> RGBA:
+def _highlight_card_color(color: Color, mix: float) -> RGBA:
     """Return *color* mixed toward white by *mix* for a highlighted group card."""
     alpha = float(color[3]) if len(color) > 3 else 1.0
     return (
@@ -147,23 +146,16 @@ def _highlight_card_color(color: Color, mix: float = CARD_HIGHLIGHT_MIX) -> RGBA
     )
 
 
-def _group_card_color(
-    color: Color, *, is_active: bool = False, is_hovered: bool = False, is_pressed: bool = False
-) -> RGBA:
+def _group_card_color(color: Color, *, is_hovered: bool = False, is_pressed: bool = False) -> RGBA:
     """Return *color* brightened for a group card's interaction state.
 
-    A press reads strongest and the shown tree's card next; a hover brightens
-    by less on its own and compounds on the active brightening, so each state
-    keeps its own tint.
+    A press brightens most and a hover by less, so each state keeps its own
+    tint. The shown tree's card does not use this helper: the caller paints
+    it with the regular button's pressed fill instead.
     """
     if is_pressed:
         return _highlight_card_color(color, CARD_PRESSED_MIX)
-    card_color = _highlight_card_color(color, 0.0)
-    if is_active:
-        card_color = _highlight_card_color(card_color, CARD_HIGHLIGHT_MIX)
-    if is_hovered:
-        card_color = _highlight_card_color(card_color, CARD_HOVER_MIX)
-    return card_color
+    return _highlight_card_color(color, CARD_HOVER_MIX if is_hovered else 0.0)
 
 
 def _theme_int(path: str, default: int) -> int:

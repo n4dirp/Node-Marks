@@ -376,9 +376,13 @@ def _compute_layout(
         )
         menu_w = padding + menu_chip_total + menu_text_w + menu_arrow_slot(widget_scale)
     placeholder_label = ""
-    if not compact and not views and search_no_match:
-        # The scope lists views but the search matches none: say so.
-        placeholder_label = "No Matches"
+    if not compact and not views:
+        if search_no_match:
+            # The scope lists views but the search matches none: say so.
+            placeholder_label = "No Matches"
+        elif two_rows:
+            # Two Rows keeps an empty view band under the toolbar: say so.
+            placeholder_label = "No Saved Views"
     placeholder_w = (
         round(
             content_width(
@@ -468,7 +472,7 @@ def _compute_layout(
                 toolbar_min_w = 2 * padding + toolbar_left_w + toolbar_right_w
         if toolbar_min_w > available_w:
             return None
-        panel_w = min(available_w, max(toolbar_min_w, content_w + 2 * padding))
+        panel_w = min(available_w, max(toolbar_min_w, content_w + 2 * padding, placeholder_w + 2 * padding))
         strip_w = panel_w - 2 * padding
         show_icon = icon_slot_w > 0
         chrome_min_w = toolbar_min_w
@@ -526,6 +530,10 @@ def _compute_layout(
         for index in range(len(widths)):
             widths[index] += share + (1 if index < remainder else 0)
         content_w = strip_w
+    if two_rows and placeholder_w:
+        # The empty band's message spans the strip like an expanded button
+        # would, instead of sitting as a small chip at its start.
+        placeholder_w = max(placeholder_w, strip_w)
 
     if compact:
         resolved_scroll_x = 0.0

@@ -14,6 +14,7 @@ import gpu
 
 from ..core.buttons import _chip_height, _scroll_thumb_metrics, _span_is_skipped
 from ..core.constants import (
+    BUTTON_ICON_SIZE,
     CHROME_SHADOW_COLOR,
     DEFAULT_MAX_WIDGET_WIDTH,
     FONT_ID,
@@ -236,9 +237,11 @@ def _paint_group_cards(
     """Paint a mode-tinted card above each tree's run of buttons.
 
     The card spans its group's buttons so the shared label centers inside it.
-    The card the editor's shown tree belongs to brightens its fill, a hovered
-    card brightens less, and a pressed card most of all, so each state reads
-    apart; a hover compounds on the shown tree's brightening. A span lying
+    The card for the editor's shown tree takes the regular button's pressed
+    color scheme — pressed fill inset by the outline width, like an
+    embossed regular button, instead of its mode tint and dimmed tool
+    outline; a hovered or pressed card brightens its tint, so
+    each state reads apart. A span lying
     entirely within *skip_indices* stays empty, opening the dragged group's
     landing gap; a span the group merges with keeps its card so the
     neighboring run stays marked while the block follows the cursor.
@@ -251,16 +254,29 @@ def _paint_group_cards(
         card_x = first[0]
         card_w = last[0] + last[2] - card_x
         group_tree = _view_tree(views[start])
-        card_color = _group_card_color(
-            _view_mode_color(views[start], settings),
-            is_active=group_tree is not None and group_tree.as_pointer() == tree_ptr,
-            is_hovered=start == hovered_group,
-            is_pressed=start == pressed_group,
-        )
-        _draw_filled_rounded_rect(card_x, card_y, card_w, group_label_h, card_radius, card_color)
-        _draw_rounded_rect_border(
-            card_x, card_y, card_w, group_label_h, card_radius, _alpha_mul(theme.tool_border, 0.5), 0.5
-        )
+        is_active = group_tree is not None and group_tree.as_pointer() == tree_ptr
+        if is_active:
+            card_color = theme.regular_selected
+            border_color, border_width = theme.regular_border, theme.border_width
+        else:
+            card_color = _group_card_color(
+                _view_mode_color(views[start], settings),
+                is_hovered=start == hovered_group,
+                is_pressed=start == pressed_group,
+            )
+            border_color, border_width = _alpha_mul(theme.tool_border, 0.5), 0.5
+        if is_active:
+            _draw_filled_rounded_rect(
+                card_x + border_width,
+                card_y + border_width,
+                card_w - 2 * border_width,
+                group_label_h - 2 * border_width,
+                max(0.0, card_radius - border_width),
+                card_color,
+            )
+        else:
+            _draw_filled_rounded_rect(card_x, card_y, card_w, group_label_h, card_radius, card_color)
+        _draw_rounded_rect_border(card_x, card_y, card_w, group_label_h, card_radius, border_color, border_width)
 
 
 def _paint_tab_buttons(
@@ -321,15 +337,17 @@ def _paint_group_labels(
     vis_x1: float | None = None,
     skip_indices: Sequence[int] = (),
     icon_scale: float | None = None,
+    tree_ptr: int = 0,
 ) -> None:
     """Paint the shared tree label above each run of same-tree buttons.
 
     *vis_x0* and *vis_x1* bound the strip's visible band while it is clipped;
     the label then centers inside the part of its card that stays on screen,
     so a group whose buttons run past the cut edge does not hide its text
-    off the clipped side. The text and icon take their contrast from the
-    card's base tint, so they stay steady as the card brightens for the
-    shown tree, hover, and press. A span lying entirely within *skip_indices*
+    off the clipped side. The shown tree's card takes the regular button's
+    selected text for its label and icon; other cards take their contrast
+    from the base tint, dimmed, so they stay steady as the card brightens
+    for hover and press. A span lying entirely within *skip_indices*
     stays unlabeled, like its card; a span the group merges with keeps its
     label.
     """
@@ -358,9 +376,15 @@ def _paint_group_labels(
         text = _truncate_label(_view_tree_label(views[start]), text_budget, sub_font_size, _measure_text)
         if not text:
             continue
-        # The label's contrast comes from the card's base tint, so hover,
-        # press, and the shown tree's brightening never flip its color.
-        text_color = _alpha_mul(_group_label_text_color(_view_mode_color(views[start], settings), theme.panel_bg), 0.8)
+        # The shown tree's card uses the regular button's selected text for
+        # its label and icon; other cards contrast against the base tint.
+        group_tree = _view_tree(views[start])
+        if group_tree is not None and group_tree.as_pointer() == tree_ptr:
+            text_color = theme.regular_text_selected
+        else:
+            text_color = _alpha_mul(
+                _group_label_text_color(_view_mode_color(views[start], settings), theme.panel_bg), 0.8
+            )
         _draw_button_label(
             (group_x, label_y, group_w, label_h),
             text,
@@ -474,11 +498,11 @@ def _paint_tree_card(
     theme: ButtonTheme,
     widget_scale: float,
     icon_scale: float,
-    sub_font_size: int,
+    font_size: int,
     card_pad: int,
     highlight: bool = False,
 ) -> None:
-    """Paint the tree-name card: a small panel-chrome card beside the widget.
+    """Paint the tree-name card: a panel-chrome card beside the widget.
 
     The card carries the panel's own backdrop, outline, and shadow so it reads
     as a companion to the widget it names, and sits outside the row so a name
@@ -510,9 +534,9 @@ def _paint_tree_card(
     # The type icon hugs the left padding inset and the pin hugs the right
     # one; the name centers in the room between them so it never touches
     # either marker.
-    icon_size = _half_glyph_size(icon_scale, widget_scale) if icon else 0
+    icon_size = max(1, round(BUTTON_ICON_SIZE * icon_scale)) if icon else 0
     icon_gap = max(1, round(TREE_CARD_ICON_GAP * widget_scale)) if icon else 0
-    pin_size = _half_glyph_size(icon_scale, widget_scale) if pinned else 0
+    pin_size = max(1, round(BUTTON_ICON_SIZE * icon_scale)) if pinned else 0
     pin_gap = max(1, round(TREE_CARD_ICON_GAP * widget_scale)) if pinned else 0
     if icon:
         _paint_glyph(
@@ -530,9 +554,7 @@ def _paint_tree_card(
         )
     text_left = x + card_pad + icon_size + icon_gap
     text_right = x + width - card_pad - pin_size - pin_gap
-    _draw_centered_text(
-        FONT_ID, text, (text_left + text_right) / 2, center_y, value_color, sub_font_size, *value_shadow
-    )
+    _draw_centered_text(FONT_ID, text, (text_left + text_right) / 2, center_y, value_color, font_size, *value_shadow)
 
 
 def _paint_divider(rect: Rect, sep_w: int, theme: ButtonTheme, gap: int) -> None:
@@ -836,6 +858,7 @@ def paint_strip(frame: OverlayPaintFrame) -> None:
                 clip_x1,
                 card_skip,
                 icon_scale=icon_scale,
+                tree_ptr=tree_ptr,
             )
     finally:
         _end_scissor(clip)
@@ -885,7 +908,7 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
             theme,
             widget_scale,
             icon_scale,
-            layout.sub_font_size,
+            layout.font_size,
             layout.padding,
             card_highlight,
         )

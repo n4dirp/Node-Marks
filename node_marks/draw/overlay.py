@@ -13,7 +13,7 @@ import bpy
 
 from .. import __package__ as base_package
 from ..core.buttons import _reorder_group_indices, _reorder_indices
-from ..core.constants import TREE_CARD_ICON_GAP
+from ..core.constants import BUTTON_ICON_SIZE, TREE_CARD_HEIGHT, TREE_CARD_ICON_GAP
 from ..core.helpers import (
     _get_max_button_width,
     _get_ui_scale,
@@ -49,7 +49,6 @@ from ..core.views import (
 from .button_chrome import (
     ButtonChrome,
     ButtonTheme,
-    _half_glyph_size,
     _measure_text,
     _resolve_button_theme,
     interaction_colors,
@@ -235,17 +234,17 @@ def draw_node_marks() -> None:
         tree_card_icon = _tree_mode_texture(tree)
         if not tree_card_icon or _get_icon_texture(tree_card_icon) is None:
             tree_card_icon = ""
-        icon_size = _half_glyph_size(ui_scale, widget_scale) if tree_card_icon else 0
+        icon_size = max(1, round(BUTTON_ICON_SIZE * ui_scale)) if tree_card_icon else 0
         icon_gap = max(1, round(TREE_CARD_ICON_GAP * widget_scale)) if tree_card_icon else 0
         room = _tree_card_room(safe, card_x_margin)
         tree_card_text = _truncate_label(
-            tree_label, max(0.0, room - 2 * card_pad - icon_size - icon_gap), layout.sub_font_size, _measure_text
+            tree_label, max(0.0, room - 2 * card_pad - icon_size - icon_gap), layout.font_size, _measure_text
         )
         if tree_card_text:
-            card_w = round(_measure_text(tree_card_text, layout.sub_font_size)) + 2 * card_pad + icon_size + icon_gap
+            card_w = round(_measure_text(tree_card_text, layout.font_size)) + 2 * card_pad + icon_size + icon_gap
             if tree_pinned:
-                card_w += _half_glyph_size(ui_scale, widget_scale) + max(1, round(TREE_CARD_ICON_GAP * widget_scale))
-            card_h = layout.group_label_h
+                card_w += max(1, round(BUTTON_ICON_SIZE * ui_scale)) + max(1, round(TREE_CARD_ICON_GAP * widget_scale))
+            card_h = max(1, round(TREE_CARD_HEIGHT * widget_scale))
             origin_x, origin_y = _tree_card_origin(
                 panel_rect,
                 dock_position,

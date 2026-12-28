@@ -212,6 +212,26 @@ def _tree_card_room(safe: tuple[int, int, int, int], x_margin: float) -> float:
     return max(0.0, (ex - sx) - 2.0 * x_margin)
 
 
+def _tree_card_alignment(
+    position: str, panel_rect: tuple[float, float, float, float], safe: tuple[int, int, int, int]
+) -> str:
+    """Return "left" or "right": the panel edge the tree-name card aligns to.
+
+    Corner docks align to their docked side. Border and free placements have
+    no docked side, so they switch on the panel's position: a panel centered
+    in the safe bounds' left half aligns left, and one in the right half
+    aligns right, so the card never centers under the panel.
+    """
+    sides = _snap_sides_for(position)
+    if "left" in sides:
+        return "left"
+    if "right" in sides:
+        return "right"
+    x, _y, w, _h = panel_rect
+    sx, _sy, ex, _ey = safe
+    return "left" if x + w / 2.0 <= (sx + ex) / 2.0 else "right"
+
+
 def _tree_card_origin(
     panel_rect: tuple[float, float, float, float],
     position: str,
@@ -225,21 +245,16 @@ def _tree_card_origin(
 ) -> tuple[float, float]:
     """Return the clamped origin of the tree-name card above or below the panel.
 
-    The card hugs the panel on the side `_tree_card_side` picks: corner docks
-    align it to the panel's docked edge and border docks center it, while a
-    free placement follows the widget's Y in the editor. The result clamps
-    into the safe bounds like a free placement.
+    The card hugs the panel on the side `_tree_card_side` picks and aligns
+    horizontally per `_tree_card_alignment`: corner docks take their docked
+    edge, while border and free placements switch left or right on the
+    panel's position. The result clamps into the safe bounds like a free
+    placement.
     """
     x, y, w, h = panel_rect
-    sides = _snap_sides_for(position)
     side = _tree_card_side(position, y + h / 2.0, safe)
     card_y = y - gap - card_h if side == "below" else y + h + gap
-    if "left" in sides:
-        card_x = x
-    elif "right" in sides:
-        card_x = x + w - card_w
-    else:
-        card_x = x + (w - card_w) / 2.0
+    card_x = x if _tree_card_alignment(position, panel_rect, safe) == "left" else x + w - card_w
     return clamp_free_rect(card_x, card_y, card_w, card_h, safe, x_margin, y_margin, margin)
 
 

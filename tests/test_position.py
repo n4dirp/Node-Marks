@@ -34,6 +34,7 @@ _get_safe_bounds = _position._get_safe_bounds
 _tree_card_side = _position._tree_card_side
 _tree_card_room = _position._tree_card_room
 _tree_card_origin = _position._tree_card_origin
+_tree_card_alignment = _position._tree_card_alignment
 
 
 class _StubRegion:
@@ -147,12 +148,27 @@ def test_tree_card_origin_tracks_the_dock():
     assert (x, y) == (100.0, 284.0)
     x, _y = _tree_card_origin(panel, "TOP_RIGHT", card_w, card_h, gap, _SAFE, 12.0, 12.0, 12.0)
     assert x == 300.0
-    # A border dock centers the card on the panel.
+    # A border dock aligns to the panel's nearer safe half: this panel sits
+    # in the left half, so the card takes the panel's left edge.
     x, _y = _tree_card_origin(panel, "TOP_BORDER", card_w, card_h, gap, _SAFE, 12.0, 12.0, 12.0)
-    assert x == 200.0
+    assert x == 100.0
+    # A border panel in the right half takes the panel's right edge instead.
+    x, _y = _tree_card_origin((600.0, 300.0, 300.0, 40.0), "TOP_BORDER", card_w, card_h, gap, _SAFE, 12.0, 12.0, 12.0)
+    assert x == 800.0
     # Above a bottom dock.
     _x, y = _tree_card_origin(panel, "BOTTOM_BORDER", card_w, card_h, gap, _SAFE, 12.0, 12.0, 12.0)
     assert y == 344.0
+
+
+def test_tree_card_alignment_switches_on_the_panel_position():
+    # Corners keep their docked side regardless of where the panel sits.
+    assert _tree_card_alignment("TOP_LEFT", (600.0, 300.0, 300.0, 40.0), _SAFE) == "left"
+    assert _tree_card_alignment("BOTTOM_RIGHT", (100.0, 300.0, 300.0, 40.0), _SAFE) == "right"
+    # Border and free placements switch on the safe middle.
+    assert _tree_card_alignment("TOP_BORDER", (100.0, 300.0, 300.0, 40.0), _SAFE) == "left"
+    assert _tree_card_alignment("BOTTOM_BORDER", (600.0, 300.0, 300.0, 40.0), _SAFE) == "right"
+    assert _tree_card_alignment("FREE", (350.0, 300.0, 300.0, 40.0), _SAFE) == "left"
+    assert _tree_card_alignment("FREE", (351.0, 300.0, 300.0, 40.0), _SAFE) == "right"
 
 
 def test_tree_card_origin_of_free_follows_the_widget_y():
