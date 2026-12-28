@@ -316,8 +316,8 @@ class NODEMARKS_PG_settings(PropertyGroup):
 
     shader_material_card_color: FloatVectorProperty(
         name="Shader Material Color",
-        description="Tint of the group card in standalone shader node groups",
-        default=(0.4568, 0.7215, 0.3146, 0.8),
+        description="Tint of the group card in material shader trees",
+        default=(0.8, 0.4, 0.4392, 0.8),
         size=4,
         min=0.0,
         max=1.0,
@@ -328,7 +328,7 @@ class NODEMARKS_PG_settings(PropertyGroup):
     shader_world_card_color: FloatVectorProperty(
         name="Shader World Color",
         description="Tint of the group card in world shader trees",
-        default=(0.3137, 0.5490, 0.7882, 0.8),
+        default=(0.8, 0.4, 0.4392, 0.8),
         size=4,
         min=0.0,
         max=1.0,
@@ -339,7 +339,7 @@ class NODEMARKS_PG_settings(PropertyGroup):
     shader_light_card_color: FloatVectorProperty(
         name="Shader Light Color",
         description="Tint of the group card in light shader trees",
-        default=(0.8980, 0.7373, 0.3255, 0.8),
+        default=(0.0796, 0.687, 0.5344, 0.8),
         size=4,
         min=0.0,
         max=1.0,
@@ -350,7 +350,7 @@ class NODEMARKS_PG_settings(PropertyGroup):
     geometry_card_color: FloatVectorProperty(
         name="Geometry Card Color",
         description="Tint of the group card in geometry nodes trees",
-        default=(0.5742, 0.4492, 1.0, 0.8),
+        default=(0.4549, 0.6353, 1.0, 0.8),
         size=4,
         min=0.0,
         max=1.0,
@@ -361,7 +361,7 @@ class NODEMARKS_PG_settings(PropertyGroup):
     compositor_card_color: FloatVectorProperty(
         name="Compositor Card Color",
         description="Tint of the group card in compositor trees",
-        default=(0.3914, 0.6537, 0.6775, 0.8),
+        default=(0.8, 0.8, 0.8, 0.8),
         size=4,
         min=0.0,
         max=1.0,
@@ -372,7 +372,7 @@ class NODEMARKS_PG_settings(PropertyGroup):
     texture_card_color: FloatVectorProperty(
         name="Texture Card Color",
         description="Tint of the group card in texture trees",
-        default=(0.9, 0.4067, 0.36, 0.8),
+        default=(0.8, 0.4, 0.4392, 0.8),
         size=4,
         min=0.0,
         max=1.0,

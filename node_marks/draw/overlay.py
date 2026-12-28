@@ -179,7 +179,7 @@ def draw_node_marks() -> None:
         show_list_menu=bool(settings.show_list_menu_button) and not compact,
         show_scope_button=bool(settings.show_scope_button),
         show_move_button=bool(settings.show_move_button),
-        scope_icon_available=_get_icon_texture("scope") is not None,
+        scope_icon_available=_get_icon_texture("scope" if scope == "ALL_TYPES" else "scope_filled") is not None,
         show_compact_button=(
             bool(settings.show_compact_toggle)
             and _get_icon_texture("fullscreen_enter") is not None

@@ -56,6 +56,7 @@ from .button_chrome import (
     _paint_glyph,
     _paint_menu_arrow,
     _resolve_text_shadow,
+    icon_square,
     interaction_colors,
     paint_button,
 )
@@ -1052,8 +1053,23 @@ def paint_move_resize(frame: OverlayPaintFrame) -> None:
 
 
 def paint_add_content(frame: OverlayPaintFrame) -> None:
-    """Paint the Add button's glyph after drag feedback."""
-    _paint_glyph(frame.placed.add_rect, "add", frame.colors.add_text, frame.icon_scale)
+    """Paint the Add button's glyph and, on an empty scope, its label after drag feedback."""
+    layout = frame.layout
+    add_rect = frame.placed.add_rect
+    if not layout.add_label:
+        _paint_glyph(add_rect, "add", frame.colors.add_text, frame.icon_scale)
+        return
+    square = icon_square(add_rect, frame.widget_scale)
+    _paint_glyph(square, "add", frame.colors.add_text, frame.icon_scale)
+    label_x = square[0] + square[2] + layout.button_gap
+    _draw_button_label(
+        (label_x, add_rect[1], add_rect[0] + add_rect[2] - label_x - layout.text_padding, add_rect[3]),
+        layout.add_label,
+        frame.colors.add_text,
+        frame.theme,
+        frame.widget_scale,
+        left_align=True,
+    )
 
 
 def paint_compact_toggle(frame: OverlayPaintFrame) -> None:

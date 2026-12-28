@@ -203,6 +203,7 @@ class NODEMARKS_PT_view_details(_NodeMarksPanel):
 
     bl_label = "View Details"
     bl_parent_id = "NODEMARKS_PT_saved_views"
+    bl_options = {"DEFAULT_CLOSED"}
 
     @classmethod
     def poll(cls, context):
@@ -278,7 +279,7 @@ class NODEMARKS_PT_appearance(_NodeMarksPanel):
 
     bl_label = "Interface"
     bl_parent_id = "NODEMARKS_PT_overlay"
-    bl_options = {"DEFAULT_CLOSED"}
+    # bl_options = {"DEFAULT_CLOSED"}
 
     def draw(self, context):
         settings = self._draw_setup(context)

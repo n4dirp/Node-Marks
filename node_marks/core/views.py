@@ -38,7 +38,6 @@ from .labels import (
 )
 from .search import matches, normalize_query
 from .state import get_area_scope, get_area_search_query
-from .theme import _linear_to_srgb
 
 logger = logging.getLogger(base_package)
 
@@ -299,10 +298,9 @@ _MODE_COLOR_PROPS = {
     "TextureNodeTree": "texture_card_color",
 }
 
-# Shader trees tint by the owner kind embedding them (world, light); material
-# shader trees carry the material's viewport color instead (see
-# _tree_mode_color). A shader tree whose owner is none of these — a standalone
-# shader node group — falls back to the material tint.
+# Shader trees tint by the owner kind embedding them (material, world, light).
+# A shader tree whose owner is none of these — a standalone shader node group
+# — falls back to the material tint.
 _SHADER_OWNER_COLOR_PROPS = {
     "MATERIAL": "shader_material_card_color",
     "WORLD": "shader_world_card_color",
@@ -344,20 +342,15 @@ def _view_category_icon(view) -> str:
 def _tree_mode_color(tree, settings):
     """Return the overlay card tint for *tree*.
 
-    Material shader trees carry the material's own viewport color, converted
-    from its linear storage into the sRGB space the card pipeline paints in,
-    so each card shows its material's identity; other shader trees tint by the
-    owner kind embedding them (world, light) and every other tree tints by its
-    editor mode. Unknown tree types and missing settings fall back to a dark
-    inset, so a card is always painted.
+    Shader trees tint by the owner kind embedding them (material, world,
+    light) and every other tree tints by its editor mode. Unknown tree types
+    and missing settings fall back to a dark inset, so a card is always
+    painted.
     """
     if settings is None or tree is None:
         return _MODE_FALLBACK_COLOR
     if tree.bl_idname == "ShaderNodeTree":
-        owner = _tree_owner(tree)
-        owner_type = _owner_type_key(owner)
-        if owner_type == "MATERIAL":
-            return _linear_to_srgb(owner.diffuse_color)
+        owner_type = _owner_type_key(_tree_owner(tree))
         prop_name = _SHADER_OWNER_COLOR_PROPS.get(owner_type, _SHADER_FALLBACK_PROP)
     else:
         prop_name = _MODE_COLOR_PROPS.get(tree.bl_idname)

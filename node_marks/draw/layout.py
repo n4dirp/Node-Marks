@@ -49,6 +49,8 @@ from .search_bar import _search_clear_rect
 
 Measure = Callable[[str, int], float]
 
+ADD_LABEL = "Save View"
+
 
 def _button_label(view, index: int) -> str:
     """Return the text painted on a view's button: its label, else its list position (the shortcut number)."""
@@ -122,6 +124,7 @@ class OverlayLayout:
     trees_sep_w: int
     trees_slot_w: int
     add_w: int
+    add_label: str
     menu_label: str
     menu_raw_label: str
     menu_chip_text: str
@@ -309,13 +312,29 @@ def _compute_layout(
     icon_slot_w = 0
     icon_btn_w = 0
     if scope_icon_available and show_scope_button and scope in ("TREE", "SUB_TYPE", "SAME_TYPE", "ALL_TYPES"):
-        scope_spec = ButtonSpec(chrome=ButtonChrome.MENU, content=ButtonContent.ICON, icon="scope", arrow=True)
+        # A filled filter marks a restricted scope; All Types keeps the outline.
+        scope_spec = ButtonSpec(
+            chrome=ButtonChrome.MENU,
+            content=ButtonContent.ICON,
+            icon="scope" if scope == "ALL_TYPES" else "scope_filled",
+            arrow=True,
+        )
         icon_btn_w = round(icon_zone) + menu_arrow_tail_slot(widget_scale)
         icon_slot_w = icon_btn_w + round(BUTTON_GAP * widget_scale)
     trees_w = round(icon_zone) + menu_arrow_tail_slot(widget_scale) if show_trees_button else 0
     trees_sep_w = max(1, round(widget_scale)) if show_trees_button else 0
     trees_slot_w = trees_w + button_gap + trees_sep_w + button_gap if show_trees_button else 0
     add_w = round(icon_zone)
+    add_label = ""
+    if not views and not search_no_match:
+        labelled_w = round(icon_zone) + button_gap + round(measure(ADD_LABEL, font_size)) + text_padding
+        # Keep only the room the pinned chrome minimum leaves: a narrower
+        # dock falls back to the icon-only button instead of hiding the panel.
+        menu_min_w = size + button_gap if compact else (round(icon_zone) + button_gap if show_list_menu else 0)
+        min_panel_w = 2 * padding + trees_slot_w + menu_min_w + labelled_w + compact_gap + compact_w + grip_gap + grip_w
+        if available_w >= min_panel_w:
+            add_label = ADD_LABEL
+            add_w = labelled_w
     # The compact list button names the framed view, or "Saved Views" when
     # the editor frames none; an empty scope leaves it icon-only, dimmed
     # like the non-compact list button. It widens for its label but never
@@ -421,33 +440,30 @@ def _compute_layout(
         content_w = sum(widths) + sum(gaps)
         # The toolbar band carries every chrome button: the left group (trees,
         # scope) anchors the start, the right group (list menu, add, compact
-        # toggle, grip) the end, and the search pill centers on the panel
-        # width between them. The saved-view strip takes the panel's full
-        # width on its own band below.
+        # toggle, grip) the end, and the saved-view strip takes the panel's
+        # full width on its own band below. The search pill sits one gap after
+        # the left group at that toolbar width; only a wider strip centers it
+        # on the panel (see _build_rects).
         list_menu_w = menu_w + button_gap if show_list_menu else 0
         toolbar_left_w = trees_slot_w + icon_slot_w
         toolbar_right_w = list_menu_w + add_w + compact_gap + compact_w + grip_gap + grip_w
-        # A pill centered on the panel leaves the wider button group to fit in
-        # the half-panel on each side of it, so its room is the dock less twice
-        # the wider group and their margins.
-        toolbar_wide_w = max(toolbar_left_w, toolbar_right_w)
-        room = available_w - 2 * padding - 2 * button_gap - 2 * toolbar_wide_w
+        # The left slot already ends with the gap to the pill (the icon slot's
+        # trailing gap, or the trees slot's divider gap), so only the gap
+        # before the right group is added here.
+        room = available_w - 2 * padding - button_gap - toolbar_left_w - toolbar_right_w
         min_slot = round(SEARCH_BAR_MIN_WIDTH * widget_scale)
         if show_search_bar and room >= min_slot:
             search_w = min(round(SEARCH_BAR_MAX_WIDTH * widget_scale), room)
         if search_w:
-            # The panel must fit the centered pill plus the wider group and its
-            # margins on both sides.
-            toolbar_min_w = search_w + 2 * padding + 2 * button_gap + 2 * toolbar_wide_w
+            toolbar_min_w = 2 * padding + toolbar_left_w + search_w + button_gap + toolbar_right_w
         else:
             toolbar_min_w = 2 * padding + toolbar_left_w + toolbar_right_w
         if icon_slot_w and toolbar_min_w > available_w:
             # The scope button yields its slot when the toolbar busts the dock.
             icon_slot_w = 0
             toolbar_left_w = trees_slot_w
-            toolbar_wide_w = max(toolbar_left_w, toolbar_right_w)
             if search_w:
-                toolbar_min_w = search_w + 2 * padding + 2 * button_gap + 2 * toolbar_wide_w
+                toolbar_min_w = 2 * padding + toolbar_left_w + search_w + button_gap + toolbar_right_w
             else:
                 toolbar_min_w = 2 * padding + toolbar_left_w + toolbar_right_w
         if toolbar_min_w > available_w:
@@ -502,6 +518,14 @@ def _compute_layout(
         # No room left for even a sliver of the saved-view strip: the caller
         # keeps the overlay off rather than paint buttons over the editor.
         return None
+    if widths and content_w < strip_w:
+        # The panel is wider than the buttons need (the two-rows toolbar):
+        # share the spare width equally so the row fills the strip instead
+        # of leaving dead space after the last button.
+        share, remainder = divmod(strip_w - content_w, len(widths))
+        for index in range(len(widths)):
+            widths[index] += share + (1 if index < remainder else 0)
+        content_w = strip_w
 
     if compact:
         resolved_scroll_x = 0.0
@@ -552,6 +576,7 @@ def _compute_layout(
         trees_sep_w=trees_sep_w,
         trees_slot_w=trees_slot_w,
         add_w=add_w,
+        add_label=add_label,
         menu_label=menu_label,
         menu_raw_label=menu_raw_label,
         menu_chip_text=menu_chip_text,
@@ -596,12 +621,32 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
     search_rect: Rect | None = None
     search_clear_rect: Rect | None = None
     if layout.two_rows:
-        # The toolbar spans the panel: the left group anchors the start, the
-        # right group the end, and the search pill centers on the panel width.
-        # The view strip takes the panel's full width on its own band below.
+        # The toolbar spans the panel: the left group anchors the start and
+        # the right group the end. The search pill sits one gap after the left
+        # group when the toolbar sets the panel width, and centers on the
+        # panel only when a wider view strip stretches it past that width,
+        # clamped to keep its gap from both groups.
         strip_x = panel_x + layout.padding
         if layout.search_w:
-            search_x = round(panel_x + (layout.panel_w - layout.search_w) / 2)
+            toolbar_left_w = layout.trees_slot_w + (layout.icon_slot_w if layout.show_icon else 0)
+            toolbar_right_w = (
+                (layout.menu_w + layout.button_gap if layout.show_list_menu else 0)
+                + layout.add_w
+                + layout.compact_gap
+                + layout.compact_w
+                + layout.grip_gap
+                + layout.grip_w
+            )
+            # The left slot ends with its trailing gap, so the pill starts there.
+            min_x = panel_x + layout.padding + toolbar_left_w
+            if layout.panel_w > layout.chrome_min_w:
+                centered_x = round(panel_x + (layout.panel_w - layout.search_w) / 2)
+                max_x = (
+                    panel_x + layout.panel_w - layout.padding - toolbar_right_w - layout.button_gap - layout.search_w
+                )
+                search_x = min(max(centered_x, min_x), max_x)
+            else:
+                search_x = min_x
             search_rect = (search_x, chrome_y, float(layout.search_w), float(chrome_h))
             if search_active:
                 search_clear_rect = _search_clear_rect(
