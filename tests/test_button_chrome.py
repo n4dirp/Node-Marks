@@ -345,6 +345,30 @@ class TestLabelIconHalfSize:
         )
         assert glyphs == [((18.0, 2.0, 16, 16), "mode_geometry")]
 
+    def test_icon_left_hugs_the_left_edge_and_centers_the_text(self, monkeypatch):
+        glyphs: list = []
+        centers: list = []
+        monkeypatch.setattr(_chrome, "_paint_glyph", lambda rect, icon, *args: glyphs.append((rect, icon)))
+        monkeypatch.setattr(
+            _chrome, "_draw_centered_text", lambda _font, _text, center_x, *args, **kwargs: centers.append(center_x)
+        )
+        monkeypatch.setattr(_chrome, "_measure_text", _measure)
+        theme = _chrome._resolve_button_theme(_COLORS, 1.0)
+        _chrome._draw_button_label(
+            (0.0, 0.0, 100.0, 20.0),
+            "Tree",
+            theme.tool_text,
+            theme,
+            1.0,
+            icon_scale=1.0,
+            label_icon="mode_geometry",
+            icon_left=True,
+        )
+        # The icon sits at the left edge; the text centers in the room
+        # after the 8 px icon and 4 px gap: 12 + (100 - 12) / 2 = 56.
+        assert glyphs == [((0.0, 6.0, 8, 8), "mode_geometry")]
+        assert centers == [56.0]
+
 
 class TestPaintContentStacked:
     """A vertical icon+text button without an arrow centers the glyph and label as one block."""

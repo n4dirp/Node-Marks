@@ -413,6 +413,7 @@ def _draw_button_label(
     icon_scale: float | None = None,
     left_align: bool = False,
     label_icon: str | None = None,
+    icon_left: bool = False,
 ) -> None:
     """Draw *label* centered in *rect*, with *sublabel* as a second line.
 
@@ -420,7 +421,9 @@ def _draw_button_label(
     *label_icon* prefixes a single-line *label* at half the glyph size,
     separated by TREE_CARD_ICON_GAP UI pixels, so the 16 px mode texture
     draws at 8 px, an exact 2:1 ratio that stays sharp instead of
-    resampling at a fractional size.
+    resampling at a fractional size. *icon_left* instead hugs the icon at
+    the rect's left edge and centers the label in the room after the icon
+    and gap, so the two never overlap.
     POST_PIXEL coordinates run y-up, so the upper line sits above the
     center.
     """
@@ -436,16 +439,25 @@ def _draw_button_label(
     if not sublabel:
         if label_icon:
             gap = max(1, round(TREE_CARD_ICON_GAP * scale))
-            text_w = _measure_text(label, font_size)
             icon_size = _half_glyph_size(icon_scale, scale)
-            left = x if left_align else center_x - (icon_size + gap + text_w) / 2
-            _paint_glyph(
-                (left, center_y - icon_size / 2, icon_size, icon_size),
-                label_icon,
-                text_color,
-                scale if icon_scale is None else icon_scale,
-            )
-            label_x = left + icon_size + gap + text_w / 2
+            if icon_left:
+                _paint_glyph(
+                    (x, center_y - icon_size / 2, icon_size, icon_size),
+                    label_icon,
+                    text_color,
+                    scale if icon_scale is None else icon_scale,
+                )
+                label_x = x + icon_size + gap + (width - icon_size - gap) / 2
+            else:
+                text_w = _measure_text(label, font_size)
+                left = x if left_align else center_x - (icon_size + gap + text_w) / 2
+                _paint_glyph(
+                    (left, center_y - icon_size / 2, icon_size, icon_size),
+                    label_icon,
+                    text_color,
+                    scale if icon_scale is None else icon_scale,
+                )
+                label_x = left + icon_size + gap + text_w / 2
         _draw_centered_text(
             FONT_ID,
             label,

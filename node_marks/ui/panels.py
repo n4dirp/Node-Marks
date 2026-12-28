@@ -429,13 +429,13 @@ class NODEMARKS_PT_options(_NodeMarksPanel):
         if settings.use_sort_on_save:
             sub.prop(settings, "sort_on_save_by", text="Sort By")
 
-        col = layout.column(heading="Restore View", align=True)
+        col = layout.column(heading="Restore View")
         col.prop(settings, "use_animations", text="Animation Effects")
 
-        layout.prop(settings, "view_drag_action", text="Drag Action")
-
-        col = layout.column(heading="Menus", align=True)
+        col = layout.column(heading="Menus")
         col.prop(settings, "show_menu_counts", text="Item Counts")
+
+        layout.prop(settings, "view_drag_action", text="Drag View")
 
 
 def draw_node_marks_header_button(self, context) -> None:

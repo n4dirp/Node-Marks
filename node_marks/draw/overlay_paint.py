@@ -369,6 +369,7 @@ def _paint_group_labels(
             font_scale=font_scale,
             icon_scale=icon_scale,
             label_icon=icon,
+            icon_left=True,
         )
 
 
@@ -438,6 +439,7 @@ def _paint_dragged_group(
             font_scale=sub_font_size / label_font_size,
             icon_scale=icon_scale,
             label_icon=icon,
+            icon_left=True,
         )
     drag_fill, drag_text = interaction_colors(True, True, theme, ButtonChrome.TAB)
     chip_h, chip_font_scale = _chip_metrics(widget_scale, tab_h)
@@ -480,9 +482,10 @@ def _paint_tree_card(
     The card carries the panel's own backdrop, outline, and shadow so it reads
     as a companion to the widget it names, and sits outside the row so a name
     of a different length never shifts the row's buttons. The tree type icon
-    prefixes the tree name and the pin icon trails it as the state marker,
-    dimmed as quiet text; the outline and text light up under the cursor or
-    while the click is held, like the other interactive chrome.
+    hugs the left inset and the pin icon hugs the right inset as the state
+    marker, with the tree name centered in the room between them, dimmed as
+    quiet text; the outline and text light up under the cursor or while the
+    click is held, like the other interactive chrome.
     """
     x, y, width, height = rect
     _draw_rounded_rect_border(
@@ -503,30 +506,32 @@ def _paint_tree_card(
     value_color = _alpha_mul(_contrasting_color(theme.panel_bg), text_alpha)
     value_shadow = _resolve_text_shadow(theme, value_color)
     center_y = y + height / 2
-    # The icon prefixes the name at the card's padding inset; the pin trails
-    # the name as the state marker at a fixed size.
-    content_x = x + card_pad
+    # The type icon hugs the left padding inset and the pin hugs the right
+    # one; the name centers in the room between them so it never touches
+    # either marker.
+    icon_size = _half_glyph_size(icon_scale, widget_scale) if icon else 0
+    icon_gap = max(1, round(TREE_CARD_ICON_GAP * widget_scale)) if icon else 0
+    pin_size = _half_glyph_size(icon_scale, widget_scale) if pinned else 0
+    pin_gap = max(1, round(TREE_CARD_ICON_GAP * widget_scale)) if pinned else 0
     if icon:
-        icon_size = _half_glyph_size(icon_scale, widget_scale)
-        icon_gap = max(1, round(TREE_CARD_ICON_GAP * widget_scale))
         _paint_glyph(
-            (content_x, center_y - icon_size / 2, icon_size, icon_size),
+            (x + card_pad, center_y - icon_size / 2, icon_size, icon_size),
             icon,
             value_color,
             icon_scale,
         )
-        content_x += icon_size + icon_gap
-    name_w = _measure_text(text, sub_font_size)
-    _draw_centered_text(FONT_ID, text, content_x + name_w / 2, center_y, value_color, sub_font_size, *value_shadow)
     if pinned:
-        pin_size = _half_glyph_size(icon_scale, widget_scale)
-        pin_gap = max(1, round(TREE_CARD_ICON_GAP * widget_scale))
         _paint_glyph(
-            (content_x + name_w + pin_gap, center_y - pin_size / 2, pin_size, pin_size),
+            (x + width - card_pad - pin_size, center_y - pin_size / 2, pin_size, pin_size),
             "pinned",
             value_color,
             icon_scale,
         )
+    text_left = x + card_pad + icon_size + icon_gap
+    text_right = x + width - card_pad - pin_size - pin_gap
+    _draw_centered_text(
+        FONT_ID, text, (text_left + text_right) / 2, center_y, value_color, sub_font_size, *value_shadow
+    )
 
 
 def _paint_divider(rect: Rect, sep_w: int, theme: ButtonTheme, gap: int) -> None:
