@@ -191,7 +191,7 @@ class NODEMARKS_PT_saved_views(_NodeMarksPanel):
 
 
 class NODEMARKS_PT_view_details(_NodeMarksPanel):
-    """Show the selected saved view's editable label, center, and zoom."""
+    """Show the selected saved view's editable label, center, and zoom, plus its read-only reference strings."""
 
     bl_label = "View Details"
     bl_parent_id = "NODEMARKS_PT_saved_views"
@@ -226,6 +226,16 @@ class NODEMARKS_PT_view_details(_NodeMarksPanel):
         sub.prop(view, "center_x")
         sub.prop(view, "center_y", text="Y")
         layout.prop(view, "zoom")
+
+        if view.tree_name or view.owner_type or view.owner_name:
+            sub = layout.column(heading="Reference", align=True)
+            sub.active = False
+            if view.tree_name:
+                sub.prop(view, "tree_name")
+            if view.owner_type:
+                sub.prop(view, "owner_type")
+            if view.owner_name:
+                sub.prop(view, "owner_name")
 
 
 class NODEMARKS_PT_overlay(_NodeMarksPanel):
