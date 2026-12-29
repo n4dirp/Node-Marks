@@ -624,6 +624,7 @@ class NODEMARKS_OT_navigate(Operator):
                 HitKind.SCOPE,
                 HitKind.TREES,
                 HitKind.ADD,
+                HitKind.CREATE_VIEWS,
                 HitKind.COMPACT_TOGGLE,
                 HitKind.TREE_CARD,
                 HitKind.TREE_CARD_PIN,
@@ -691,6 +692,10 @@ class NODEMARKS_OT_navigate(Operator):
                         self._actions._open_menu(context, area, space, region, "NODEMARKS_MT_view_list", "view list")
                     elif pressed[0] is HitKind.ADD:
                         self._actions._run_save_view(context, area, space, region)
+                    elif pressed[0] is HitKind.CREATE_VIEWS:
+                        self._actions._open_menu(
+                            context, area, space, region, "NODEMARKS_MT_create_views", "create views menu"
+                        )
                     elif pressed[0] is HitKind.COMPACT_TOGGLE:
                         # Capture the drawn panel rect before the flip so the
                         # resize back to the other mode's size can ease from it.

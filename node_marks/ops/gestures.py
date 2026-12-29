@@ -116,7 +116,7 @@ class MoveDragController:
         try:
             drag_state = _state(self._area.as_pointer())
             drag_state.clear_drag()
-            if drag_state.pressed == (HitKind.ADD, None):
+            if drag_state.pressed in ((HitKind.ADD, None), (HitKind.CREATE_VIEWS, None)):
                 drag_state.pressed = None
         except (AttributeError, ReferenceError):
             pass

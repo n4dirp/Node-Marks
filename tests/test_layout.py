@@ -183,8 +183,10 @@ def test_pinned_chrome_orders_add_toggle_grip():
         assert _right(rects.menu_rect) == rects.add_rect[0] - layout.button_gap
         # The strip ends one button gap before the list menu.
         assert _right(rects.strip_rect) == rects.menu_rect[0] - layout.button_gap
-        # The save button is followed by the compact toggle, then the grip.
-        assert _right(rects.add_rect) == rects.compact_rect[0] - layout.compact_gap
+        # The create-views button sits flush after the save button, and the
+        # compact toggle follows the pair after its gap, then the grip.
+        assert _right(rects.add_rect) == rects.create_rect[0]
+        assert _right(rects.create_rect) == rects.compact_rect[0] - layout.compact_gap
         assert _right(rects.compact_rect) == rects.grip_rect[0] - layout.grip_gap
         assert rects.grip_rect is not None
         if show_trees:
@@ -234,14 +236,14 @@ def test_compact_toggle_slot_carries_a_separator():
     assert layout.compact_sep_w > 0
     assert layout.compact_gap == 2 * layout.button_gap + layout.compact_sep_w
 
-    # Without the toggle the old Add-to-grip adjacency returns.
+    # Without the toggle the pair's create button keeps the grip adjacency.
     off = _compute_layout(**_base_kwargs(views=[_StubView("Overview")], tree_keys=[0], show_compact_button=False))
     assert off is not None
     assert off.compact_w == 0 and off.compact_gap == 0
     rects = _build_rects(off, 0.0, 0.0)
     assert rects.compact_rect is None
     assert HitKind.COMPACT_TOGGLE not in [entry.kind for entry in rects.hits]
-    assert _right(rects.add_rect) == rects.grip_rect[0] - off.grip_gap
+    assert _right(rects.create_rect) == rects.grip_rect[0] - off.grip_gap
 
 
 def test_compact_list_button_stays_before_add():
@@ -364,7 +366,9 @@ def test_an_overflowing_strip_scrolls_inside_the_panel():
 
 def test_reveal_bring_the_new_view_into_the_strip():
     views = [_StubView(f"View {index}") for index in range(10)]
-    layout = _compute_layout(**_base_kwargs(views=views, tree_keys=[0] * 10, available_w=200, reveal_index=9))
+    # The dock leaves a strip wider than one button, so the reveal can bring
+    # it whole into view (the pinned chrome now carries the create-views pair).
+    layout = _compute_layout(**_base_kwargs(views=views, tree_keys=[0] * 10, available_w=240, reveal_index=9))
     assert layout is not None
     # The revealed button sits whole inside the scrolled strip.
     start = sum(layout.widths[:9]) + sum(layout.gaps[:9])
@@ -470,7 +474,7 @@ def test_two_rows_search_pill_centers_on_the_panel_width():
     assert rects.search_rect[0] == round((layout.panel_w - layout.search_w) / 2)
     # It still clears both button groups by at least a button gap.
     left_end = layout.padding + layout.trees_slot_w + layout.icon_slot_w
-    right_w = layout.add_w + layout.compact_gap + layout.compact_w + layout.grip_gap + layout.grip_w
+    right_w = layout.add_w + layout.create_w + layout.compact_gap + layout.compact_w + layout.grip_gap + layout.grip_w
     right_start = layout.panel_w - layout.padding - right_w
     assert rects.search_rect[0] >= left_end + layout.button_gap
     assert rects.search_rect[0] + rects.search_rect[2] <= right_start - layout.button_gap

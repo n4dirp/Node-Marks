@@ -97,6 +97,8 @@ class OverlayPaintColors:
     add_fill: tuple
     add_text: tuple
     add_disabled: bool
+    create_fill: tuple
+    create_text: tuple
     compact_fill: tuple
     compact_text: tuple
 
@@ -1049,6 +1051,23 @@ def paint_add_button(frame: OverlayPaintFrame) -> None:
     )
 
 
+def paint_create_button(frame: OverlayPaintFrame) -> None:
+    """Paint the create-views menu button flush beside the Add button.
+
+    It opens a menu, so it paints with the menu palette the other
+    menu-opening buttons use rather than the tool palette.
+    """
+    paint_button(
+        frame.placed.create_rect,
+        ButtonSpec(chrome=ButtonChrome.MENU, content=ButtonContent.ICON, icon="downarrow"),
+        frame.theme,
+        frame.colors.create_fill,
+        frame.colors.create_text,
+        frame.widget_scale,
+        frame.icon_scale,
+    )
+
+
 def paint_move_resize(frame: OverlayPaintFrame) -> None:
     """Paint move-drag and width-resize feedback."""
     layout = frame.layout
@@ -1114,7 +1133,8 @@ def paint_compact_toggle(frame: OverlayPaintFrame) -> None:
     compact_rect = frame.placed.compact_rect
     if compact_rect is not None:
         if frame.layout.compact_sep_w:
-            _paint_divider(frame.placed.add_rect, frame.layout.compact_sep_w, frame.theme, frame.layout.button_gap)
+            # The divider trails the create-views button, the pair's right end.
+            _paint_divider(frame.placed.create_rect, frame.layout.compact_sep_w, frame.theme, frame.layout.button_gap)
         paint_button(
             compact_rect,
             ButtonSpec(
@@ -1258,6 +1278,7 @@ def paint_overlay(frame: OverlayPaintFrame) -> None:
     paint_add_button(frame)
     paint_move_resize(frame)
     paint_add_content(frame)
+    paint_create_button(frame)
     paint_compact_toggle(frame)
     paint_grip(frame)
     _end_scissor(clip)

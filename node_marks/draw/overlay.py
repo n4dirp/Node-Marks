@@ -412,6 +412,9 @@ def draw_node_marks() -> None:
     trees_hovered = state.hovered == (HitKind.TREES, None)
     trees_fill, trees_text = interaction_colors(trees_pressed, trees_hovered, theme, ButtonChrome.MENU)
     scope_fill, scope_text = interaction_colors(scope_pressed, scope_hovered, theme, ButtonChrome.MENU)
+    create_pressed = state.pressed == (HitKind.CREATE_VIEWS, None)
+    create_hovered = state.hovered == (HitKind.CREATE_VIEWS, None)
+    create_fill, create_text = interaction_colors(create_pressed, create_hovered, theme, ButtonChrome.MENU)
     add_fill, add_text = interaction_colors(
         state.pressed == (HitKind.ADD, None), state.hovered == (HitKind.ADD, None), theme, ButtonChrome.TOOL
     )
@@ -451,6 +454,8 @@ def draw_node_marks() -> None:
         add_fill=add_fill,
         add_text=add_text,
         add_disabled=add_disabled,
+        create_fill=create_fill,
+        create_text=create_text,
         compact_fill=compact_fill,
         compact_text=compact_text,
     )

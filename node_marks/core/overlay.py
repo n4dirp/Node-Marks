@@ -27,7 +27,9 @@ class HitKind(StrEnum):
     ``SEARCH`` is the search pill and ``SEARCH_CLEAR`` its clear-query
     button; the clear button sits inside the pill, so its entry leads the
     pill's in the priority order. ``COMPACT_TOGGLE`` is the button before
-    the grip; its release click toggles Compact Mode.
+    the grip; its release click toggles Compact Mode. ``CREATE_VIEWS`` is
+    the menu button flush beside the add button; its release click opens
+    the create-saved-views menu.
     """
 
     VIEW = "view"
@@ -35,6 +37,7 @@ class HitKind(StrEnum):
     GRIP = "grip"
     COMPACT_TOGGLE = "compact_toggle"
     ADD = "add"
+    CREATE_VIEWS = "create_views"
     SCOPE = "scope"
     TREES = "trees"
     MENU = "menu"

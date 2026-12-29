@@ -123,6 +123,9 @@ class OverlayLayout:
     trees_sep_w: int
     trees_slot_w: int
     add_w: int
+    # The create-views menu button sits flush after the add button, an
+    # icon square wide with no gap between the two.
+    create_w: int
     add_label: str
     menu_label: str
     menu_raw_label: str
@@ -161,6 +164,8 @@ class OverlayRects:
     # matches a view, the scope is empty, or Compact Mode carries its own text.
     placeholder_rect: Rect | None
     add_rect: Rect
+    # The create-views menu button, flush against the add button's right edge.
+    create_rect: Rect
     grip_rect: Rect | None
     compact_rect: Rect | None
     icon_rect: Rect | None
@@ -323,13 +328,26 @@ def _compute_layout(
     trees_sep_w = max(1, round(widget_scale)) if show_trees_button else 0
     trees_slot_w = trees_w + button_gap + trees_sep_w + button_gap if show_trees_button else 0
     add_w = round(icon_zone)
+    # The create-views button pairs with the add button: an icon square
+    # flush against it, carrying no gap of its own.
+    create_w = round(icon_zone)
     add_label = ""
     if not views and not search_no_match:
         labelled_w = round(icon_zone) + button_gap + round(measure(ADD_LABEL, font_size)) + text_padding
         # Keep only the room the pinned chrome minimum leaves: a narrower
         # dock falls back to the icon-only button instead of hiding the panel.
         menu_min_w = size + button_gap if compact else (round(icon_zone) + button_gap if show_list_menu else 0)
-        min_panel_w = 2 * padding + trees_slot_w + menu_min_w + labelled_w + compact_gap + compact_w + grip_gap + grip_w
+        min_panel_w = (
+            2 * padding
+            + trees_slot_w
+            + menu_min_w
+            + labelled_w
+            + create_w
+            + compact_gap
+            + compact_w
+            + grip_gap
+            + grip_w
+        )
         if available_w >= min_panel_w:
             add_label = ADD_LABEL
             add_w = labelled_w
@@ -415,7 +433,16 @@ def _compute_layout(
         # icon-only square when even that does not fit.
         if menu_label:
             base_chrome_w = (
-                2 * padding + size + trees_slot_w + button_gap + add_w + compact_gap + compact_w + grip_gap + grip_w
+                2 * padding
+                + size
+                + trees_slot_w
+                + button_gap
+                + add_w
+                + create_w
+                + compact_gap
+                + compact_w
+                + grip_gap
+                + grip_w
             )
             room_w = available_w - icon_slot_w - (base_chrome_w - size)
             if room_w < menu_w:
@@ -435,7 +462,16 @@ def _compute_layout(
                         )
                         menu_w = menu_left + menu_chip_total + menu_text_w + menu_arrow_slot(widget_scale)
         chrome_w = (
-            2 * padding + menu_w + trees_slot_w + button_gap + add_w + compact_gap + compact_w + grip_gap + grip_w
+            2 * padding
+            + menu_w
+            + trees_slot_w
+            + button_gap
+            + add_w
+            + create_w
+            + compact_gap
+            + compact_w
+            + grip_gap
+            + grip_w
         )
         content_w = 0
     elif two_rows:
@@ -448,7 +484,7 @@ def _compute_layout(
         # on the panel (see _build_rects).
         list_menu_w = menu_w + button_gap if show_list_menu else 0
         toolbar_left_w = trees_slot_w + icon_slot_w
-        toolbar_right_w = list_menu_w + add_w + compact_gap + compact_w + grip_gap + grip_w
+        toolbar_right_w = list_menu_w + add_w + create_w + compact_gap + compact_w + grip_gap + grip_w
         # The left slot already ends with the gap to the pill (the icon slot's
         # trailing gap, or the trees slot's divider gap), so only the gap
         # before the right group is added here.
@@ -494,6 +530,7 @@ def _compute_layout(
             + placeholder_slot_w
             + list_menu_w
             + add_w
+            + create_w
             + compact_gap
             + compact_w
             + grip_gap
@@ -581,6 +618,7 @@ def _compute_layout(
         trees_sep_w=trees_sep_w,
         trees_slot_w=trees_slot_w,
         add_w=add_w,
+        create_w=create_w,
         add_label=add_label,
         menu_label=menu_label,
         menu_raw_label=menu_raw_label,
@@ -637,6 +675,7 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
             toolbar_right_w = (
                 (layout.menu_w + layout.button_gap if layout.show_list_menu else 0)
                 + layout.add_w
+                + layout.create_w
                 + layout.compact_gap
                 + layout.compact_w
                 + layout.grip_gap
@@ -682,8 +721,11 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
     compact_rect = (
         (compact_right - layout.compact_w, chrome_y, layout.compact_w, chrome_h) if layout.compact_w else None
     )
-    add_right = compact_right - layout.compact_w - layout.compact_gap
-    add_rect = (add_right - layout.add_w, chrome_y, layout.add_w, chrome_h)
+    # The create-views button pairs flush with the add button: its right edge
+    # takes the spot the add button used to hold before the compact group.
+    pair_right = compact_right - layout.compact_w - layout.compact_gap
+    create_rect = (pair_right - layout.create_w, chrome_y, layout.create_w, chrome_h)
+    add_rect = (create_rect[0] - layout.add_w, chrome_y, layout.add_w, chrome_h)
     menu_rect: Rect | None = None
     if not layout.compact and layout.show_list_menu:
         menu_rect = (add_rect[0] - layout.button_gap - layout.menu_w, chrome_y, layout.menu_w, chrome_h)
@@ -728,6 +770,7 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
     if search_rect is not None:
         hits.append(HitEntry(HitKind.SEARCH, search_rect))
     hits.append(HitEntry(HitKind.ADD, add_rect))
+    hits.append(HitEntry(HitKind.CREATE_VIEWS, create_rect))
     # In the grouped scopes each tree card's band sits above its group's
     # buttons and answers ahead of them, carrying the run's start and length
     # so its drag lifts the whole group; the tabs follow, then the strip band
@@ -760,6 +803,7 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
         trees_rect=trees_rect,
         placeholder_rect=placeholder_rect,
         add_rect=add_rect,
+        create_rect=create_rect,
         grip_rect=grip_rect,
         compact_rect=compact_rect,
         icon_rect=icon_rect,

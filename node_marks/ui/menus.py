@@ -149,11 +149,6 @@ class NODEMARKS_MT_create_views(Menu):
         show_counts = settings.show_menu_counts if settings is not None else False
         categories = _tree_categories(_tree_scene_filter(context.scene))
 
-        sub = layout.row()
-        sub.active = False
-        sub.label(text="Create Saved Views:")
-        layout.separator()
-
         if not categories:
             layout.label(text="No Node Trees", icon="INFO")
             return
