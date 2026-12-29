@@ -126,7 +126,9 @@ class NODEMARKS_PT_panel(_NodeMarksPanel):
 
         row = layout.row(heading="Switch Editor")
         row.menu("NODEMARKS_MT_tree_menu", text="Node Trees", icon="NODETREE")
-        layout.operator("nodemarks.save_view", text="Save View", icon="ADD")
+        row = layout.row(align=True)
+        row.operator("nodemarks.save_view", text="Save View", icon="ADD")
+        row.menu("NODEMARKS_MT_create_views", text="", icon="DOWNARROW_HLT")
 
 
 class NODEMARKS_PT_saved_views(_NodeMarksPanel):

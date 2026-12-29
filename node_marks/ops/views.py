@@ -21,8 +21,11 @@ from ..core.views import (
     _all_views,
     _apply_view_rect,
     _capture_current_view,
+    _create_framed_view,
     _default_sort_by,
+    _expand_rect_to_viewport,
     _find_matching_position,
+    _frame_all_rect,
     _full_index,
     _is_current_view,
     _is_orphan_view,
@@ -35,6 +38,7 @@ from ..core.views import (
     _show_tree,
     _show_view_tree,
     _sort_positions,
+    _tree_category_for_key,
     _tree_entries,
     _tree_is_storable,
     _tree_scene_filter,
@@ -189,6 +193,78 @@ class NODEMARKS_OT_save_view(Operator):
                         bpy.ops.nodemarks.rename_view("INVOKE_DEFAULT")
                 except RuntimeError as error:
                     logger.debug("rename after save: %s", error)
+        redraw_node_editors()
+        return {"FINISHED"}
+
+
+def _selected_tree_entries(sub_type: str, scene):
+    """Return the (display name, tree) entries the sub-type key selects.
+
+    An empty *sub_type* selects every tree of the scene filter; a
+    ``kind:value`` key selects one tree category, e.g. ``OWNER:MATERIAL``.
+    """
+    filtered = _tree_scene_filter(scene)
+    if not sub_type:
+        return _tree_entries(filtered)
+    kind, _separator, value = sub_type.partition(":")
+    if not kind or not value:
+        return ()
+    entries, _start = _tree_category_for_key((kind, value), filtered)
+    return entries
+
+
+class NODEMARKS_OT_create_views(Operator):
+    """Save a view framing every node of each node tree in a group."""
+
+    bl_idname = "nodemarks.create_views"
+    bl_label = "Create Saved Views"
+    bl_description = "Save a view framing all nodes of each node tree in the group"
+    bl_options = {"REGISTER", "UNDO"}
+
+    sub_type: StringProperty(
+        name="Sub-Type",
+        description="Tree category key selecting the trees to save views for, or empty for every tree",
+        default="",
+    )
+
+    @classmethod
+    def poll(cls, context):
+        """Poll for a Node Editor with a viewport and a scene."""
+        _area, _space, region, _tree = _node_editor_context(context)
+        return region is not None and context.scene is not None
+
+    def execute(self, context: Context) -> set[str]:
+        """Create a framed view for each listed tree, skipping trees already framed."""
+        _area, space, region, tree = _node_editor_context(context)
+        scene = context.scene
+        if region is None or scene is None:
+            return {"CANCELLED"}
+        entries = _selected_tree_entries(self.sub_type, scene)
+        if not entries:
+            self.report({"INFO"}, "No Node Trees Found")
+            return {"CANCELLED"}
+        created = 0
+        for _name, node_tree in entries:
+            rect = _frame_all_rect(node_tree, region)
+            if rect is None:
+                # An empty tree frames nothing.
+                continue
+            # The viewport aspect decides the restored rect, so the stored
+            # framing grows to it before the match test and the capture.
+            rect = _expand_rect_to_viewport(rect, region)
+            if _find_matching_position(_tree_views(scene, node_tree), rect, region) >= 0:
+                # A tree a view already frames needs no second copy.
+                continue
+            if _create_framed_view(scene, node_tree, region, rect) is not None:
+                created += 1
+        if created == 0:
+            self.report({"INFO"}, "No New Views Created")
+            return {"CANCELLED"}
+        preferences = get_addon_preferences(context)
+        if preferences is not None and preferences.settings.use_sort_on_save:
+            _sort_listed_views(context, scene, tree, space, preferences.settings.sort_on_save_by)
+        plural = "" if created == 1 else "s"
+        self.report({"INFO"}, f"Created {created} saved view{plural}")
         redraw_node_editors()
         return {"FINISHED"}
 
@@ -1205,6 +1281,7 @@ class NODEMARKS_OT_restore_keymap(Operator):
 
 classes = (
     NODEMARKS_OT_save_view,
+    NODEMARKS_OT_create_views,
     NODEMARKS_OT_restore_view,
     NODEMARKS_OT_restore_view_at,
     NODEMARKS_OT_restore_next_view,

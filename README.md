@@ -26,6 +26,7 @@ for read-only (linked or asset) trees.
 - **Saved-view filter** — show saved views for the current tree, the same sub-type, the same tree type, or every tree.
 - **Keyboard shortcuts** — navigate saved views from the keyboard: number keys jump to a view, `,` and `.` go to the previous and next view, and `Ctrl+Alt+Q` toggles the overlay. Fully rebindable.
 - **Auto labels** — new saved views are named dynamically from the nodes lying fully in the framed area.
+- **Bulk view creation** — save a framing view of every node tree, or of one sub-type group, in one click from the sidebar.
 - **Compact mode** — menu buttons replace the overlay's view list.
 - **Sidebar management** *(optional)* — manage saved views from the Node Marks sidebar tab instead of the overlay: rename, reorder, sort, update, and clean up.
 

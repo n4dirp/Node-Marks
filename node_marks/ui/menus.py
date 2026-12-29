@@ -136,6 +136,36 @@ class NODEMARKS_MT_view_actions(Menu):
         layout.operator("nodemarks.purge_all_views", text="Purge All Views", icon="TRASH")
 
 
+class NODEMARKS_MT_create_views(Menu):
+    """List the file's node-tree groups; picking one saves a framed view of each."""
+
+    bl_label = "Create Saved Views"
+
+    def draw(self, context):
+        """Draw one entry per tree group, plus an entry covering every tree."""
+        layout = self.layout
+        preferences = get_addon_preferences(context)
+        settings = preferences.settings if preferences is not None else None
+        show_counts = settings.show_menu_counts if settings is not None else False
+        categories = _tree_categories(_tree_scene_filter(context.scene))
+
+        sub = layout.row()
+        sub.active = False
+        sub.label(text="Create Saved Views:")
+        layout.separator()
+
+        if not categories:
+            layout.label(text="No Node Trees", icon="INFO")
+            return
+        total = sum(len(entries) for _sub_type, _tree_type, _label, _icon, entries, _start in categories)
+        item = layout.operator("nodemarks.create_views", text=_count_label("All Node Trees", total, show_counts))
+        item.sub_type = ""
+        layout.separator()
+        for sub_type, _tree_type, label, _icon, entries, _start in categories:
+            item = layout.operator("nodemarks.create_views", text=_count_label(label, len(entries), show_counts))
+            item.sub_type = f"{sub_type[0]}:{sub_type[1]}"
+
+
 def _draw_tree_entries(context, layout, entries, start_position):
     """Draw one operator per tree in *entries*.
 
@@ -330,6 +360,7 @@ classes = (
     NODEMARKS_MT_view_list,
     NODEMARKS_MT_scope_menu,
     NODEMARKS_MT_view_actions,
+    NODEMARKS_MT_create_views,
     NODEMARKS_MT_material_trees,
     NODEMARKS_MT_world_trees,
     NODEMARKS_MT_light_trees,

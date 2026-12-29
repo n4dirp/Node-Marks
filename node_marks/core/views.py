@@ -1089,6 +1089,27 @@ def _frame_all_rect(tree, region, ui_scale: float | None = None):
     return (center_x - half_w, center_y - half_h, center_x + half_w, center_y + half_h)
 
 
+def _expand_rect_to_viewport(rect, region):
+    """Expand *rect* to the aspect ratio *region*'s viewport shows, keeping its center.
+
+    A stored view reconstructs its rect at the viewport's aspect from its
+    center and width-based zoom, so growing a computed rect to that aspect
+    first keeps the restored framing identical to the stored rect. Returns
+    *rect* unchanged when the region is missing or degenerate.
+    """
+    if rect is None or region is None or not region.width or not region.height:
+        return rect
+    aspect = region.width / region.height
+    width, height = _rect_size(rect)
+    center_x = (rect[0] + rect[2]) / 2.0
+    center_y = (rect[1] + rect[3]) / 2.0
+    if width / height > aspect:
+        height = width / aspect
+    else:
+        width = height * aspect
+    return (center_x - width / 2.0, center_y - height / 2.0, center_x + width / 2.0, center_y + height / 2.0)
+
+
 def _is_current_view(view, region, tree=None, visible=None, ui_scale: float | None = None) -> bool:
     """Return True when the editor viewport shown in *region* frames *view*.
 
@@ -1225,6 +1246,37 @@ def _capture_current_view(scene, tree, region, auto_label: bool = False):
         view.label = fallback
     _update_view_from_region(view, region)
     logger.debug("capture: zoom=%.1f center=%s label=%r", view.zoom, (view.center_x, view.center_y), view.label)
+    return view
+
+
+def _create_framed_view(scene, tree, region, rect):
+    """Append a view of *rect* for *tree*, or None when the tree cannot be stored.
+
+    The view's center frames *rect* and its zoom fills *region*'s width with
+    it, so restoring the view lands on the same framing.
+    """
+    if scene is None or tree is None or region is None or rect is None:
+        return None
+    if not _tree_is_storable(tree):
+        return None
+    owner = _tree_owner(tree)
+    owner_type = _owner_type_key(owner)
+    tree_views = _tree_views(scene, tree)
+    view = scene.node_marks.add()
+    if owner is not None and owner_type:
+        view.owner_type = owner_type
+        view.owner_name = owner.name
+        view.ref_hint = _make_ref_hint(owner)
+    else:
+        view.tree_name = tree.name
+        view.ref_hint = _make_ref_hint(tree)
+    taken = {item.label.strip() for item in tree_views}
+    view.label = next_view_label(len(tree_views) + 1, taken)
+    rect_w, _rect_h = _rect_size(rect)
+    view.center_x = (rect[0] + rect[2]) / 2.0
+    view.center_y = (rect[1] + rect[3]) / 2.0
+    view.zoom = region.width / (rect_w * _get_ui_scale()) * 100.0
+    logger.debug("framed view: zoom=%.1f center=%s label=%r", view.zoom, (view.center_x, view.center_y), view.label)
     return view
 
 
