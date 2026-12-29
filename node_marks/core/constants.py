@@ -84,7 +84,7 @@ SUB_LABEL_FONT_SIZE: int = 9
 # duration, and the shortest share of it a near view change may take, scaled
 # like Blender's view2d_smooth_view.
 PAN_ANIM_INTERVAL: float = 0.01
-PAN_ANIM_DURATION: float = 0.12
+PAN_ANIM_DURATION: float = 0.08
 PAN_ANIM_MIN_RATIO: float = 0.75
 
 # Text shadow: theme UI shadow values with outline fallback (see theme.py).

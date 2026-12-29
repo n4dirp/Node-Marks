@@ -680,12 +680,14 @@ def _paint_scroll_bar(
 
 def paint_panel(frame: OverlayPaintFrame) -> None:
     """Paint the panel backdrop, shadow, and outline."""
-    layout = frame.layout
     panel_rect = frame.panel_rect
     theme = frame.theme
     state = frame.state
     panel_x, panel_y = panel_rect[0], panel_rect[1]
-    panel_w, panel_h = layout.panel_w, layout.panel_h
+    # The rect's size, not the layout's: during a Compact Mode resize the
+    # backdrop eases between the two modes while the layout is already the
+    # target mode's.
+    panel_w, panel_h = panel_rect[2], panel_rect[3]
     _draw_rounded_rect_border(
         panel_x - 1,
         panel_y - 1,
@@ -1228,6 +1230,20 @@ def paint_overlay(frame: OverlayPaintFrame) -> None:
         previous_blend = None
     gpu.state.blend_set("ALPHA")
     paint_panel(frame)
+    # While a panel resize runs, the contents already describe the target
+    # mode and its full-size layout, so clip them to the easing panel (plus
+    # the tree card beside it) until the rects meet.
+    clip = None
+    if frame.state.panel_animating:
+        clip_rect = frame.panel_rect
+        if frame.tree_card_rect is not None:
+            card = frame.tree_card_rect
+            x0 = min(clip_rect[0], card[0])
+            y0 = min(clip_rect[1], card[1])
+            x1 = max(clip_rect[0] + clip_rect[2], card[0] + card[2])
+            y1 = max(clip_rect[1] + clip_rect[3], card[1] + card[3])
+            clip_rect = (x0, y0, x1 - x0, y1 - y0)
+        clip = _begin_scissor(clip_rect)
     paint_strip(frame)
     paint_chrome(frame)
     if frame.placed.search_rect is not None:
@@ -1244,6 +1260,7 @@ def paint_overlay(frame: OverlayPaintFrame) -> None:
     paint_add_content(frame)
     paint_compact_toggle(frame)
     paint_grip(frame)
+    _end_scissor(clip)
     paint_reorder(frame)
     if previous_blend is not None:
         gpu.state.blend_set(previous_blend)

@@ -431,18 +431,16 @@ class NODEMARKS_PT_options(_NodeMarksPanel):
         if settings.use_sort_on_save:
             sub.prop(settings, "sort_on_save_by", text="Sort By")
 
-        sub = layout.column()
-        sub.prop(settings, "use_animations", text="Animation Effects")
+        if settings.show_search_bar:
+            sub = layout.column(heading="Search", align=True)
+            sub.prop(settings, "search_case_sensitive", text="Case Sensitive")
+            sub.prop(settings, "search_exact_match", text="Exact Match")
 
         sub = layout.column(heading="Menus")
         sub.prop(settings, "show_menu_counts", text="Item Counts")
 
         layout.prop(settings, "view_drag_action", text="Drag View")
-
-        if settings.show_search_bar:
-            sub = layout.column(heading="Search")
-            sub.prop(settings, "search_case_sensitive", text="Case Sensitive")
-            sub.prop(settings, "search_exact_match", text="Exact Match")
+        layout.prop(settings, "use_animations", text="Animation Effects")
 
 
 def draw_node_marks_header_button(self, context) -> None:

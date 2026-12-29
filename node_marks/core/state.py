@@ -75,6 +75,16 @@ class AreaState:
     # Target rect of the running animation, so the compact menu can name
     # the view being switched to while the viewport is still sweeping.
     anim_target_rect: Rect | None = None
+    # Panel resize animation (Compact Mode toggle from the overlay button):
+    # the rect the panel had when the toggle landed and the rect it resizes
+    # to, captured by the first draw after the toggle. The animation
+    # controller advances the progress on its timer; the draw eases the
+    # panel rect between the two.
+    panel_animating: bool = False
+    panel_anim_start_rect: Rect | None = None
+    panel_anim_target_rect: Rect | None = None
+    panel_anim_progress: float = 0.0
+    panel_anim_total: float = 1.0
     # Last computed save-button disabled state, held while animating.
     save_disabled: bool = False
     # Saved-view search box, per editor: the typed query, its caret index, the
@@ -86,6 +96,34 @@ class AreaState:
     search_focused: bool = False
     search_esc_armed: bool = False
     search_text_start_x: float = 0.0
+
+    def clear_panel_anim(self) -> None:
+        """Clear the panel resize animation fields."""
+        self.panel_animating = False
+        self.panel_anim_start_rect = None
+        self.panel_anim_target_rect = None
+        self.panel_anim_progress = 0.0
+        self.panel_anim_total = 1.0
+
+    def animated_panel_rect(self, target_rect: Rect) -> Rect:
+        """Return the panel rect for this frame, easing toward *target_rect*.
+
+        The first draw after the toggle captures *target_rect*; later draws
+        lerp component-wise from the start rect with a smoothstep ease until
+        the controller's timer ticks complete the run and clear the fields.
+        """
+        if not self.panel_animating or self.panel_anim_start_rect is None:
+            return target_rect
+        if self.panel_anim_target_rect is None:
+            self.panel_anim_target_rect = tuple(target_rect)  # type: ignore[assignment]
+        if self.panel_anim_progress >= 1.0:
+            self.clear_panel_anim()
+            return target_rect
+        progress = min(max(self.panel_anim_progress, 0.0), 1.0)
+        factor = progress * progress * (3.0 - 2.0 * progress)
+        start = self.panel_anim_start_rect
+        target = self.panel_anim_target_rect
+        return tuple(start[index] + (target[index] - start[index]) * factor for index in range(4))  # type: ignore[return-value]
 
     def clear_presses(self) -> None:
         """Clear armed left and right presses."""

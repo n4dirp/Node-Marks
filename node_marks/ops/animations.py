@@ -60,6 +60,7 @@ class AnimationController:
 
     __slots__ = (
         "_area",
+        "_panel_area",
         "_region",
         "_space",
         "_timer",
@@ -73,6 +74,7 @@ class AnimationController:
     def __init__(self) -> None:
         """Initialize idle animation state."""
         self._timer = None
+        self._panel_area = None
         self._area = None
         self._space = None
         self._region = None
@@ -202,6 +204,62 @@ class AnimationController:
         desired = _rect_lerp(self.editor_anim_start_rect, self.editor_anim_target_rect, self._ease_smooth(progress))
         _correct_editor_view_once(context, self._area, self._space, self._region, desired)
 
+    def start_panel_animation(self, context: Context, area, start_rect) -> bool:
+        """Begin easing the panel from *start_rect* to its next drawn rect.
+
+        Called right after the Compact Mode toggle flips the setting, with
+        the panel rect published by the last draw; the next draw captures
+        the target rect into the area state. Returns False (and the panel
+        resizes instantly) when animations are off or no start rect exists.
+        """
+        if area is None or start_rect is None or not self._animations_enabled(context):
+            return False
+        area_state = _state(area.as_pointer())
+        area_state.clear_panel_anim()
+        area_state.panel_animating = True
+        area_state.panel_anim_start_rect = tuple(float(value) for value in start_rect)  # type: ignore[assignment]
+        area_state.panel_anim_total = PAN_ANIM_DURATION / PAN_ANIM_INTERVAL
+        self._panel_area = area
+        self.create_timer(context)
+        return True
+
+    def panel_anim_active(self) -> bool:
+        """Return True when a panel resize animation is running."""
+        return self._panel_area is not None
+
+    def apply_panel_animation(self, context: Context) -> None:
+        """Step the panel resize animation forward one timer tick."""
+        if self._panel_area is None:
+            return
+        try:
+            area = self._panel_area
+            area_state = _state(area.as_pointer())
+        except (AttributeError, ReferenceError):
+            self._stop_panel_animation(context)
+            return
+        if not area_state.panel_animating:
+            self._panel_area = None
+            return
+        area_state.panel_anim_progress += 1.0 / area_state.panel_anim_total
+        if area_state.panel_anim_progress >= 1.0:
+            self._stop_panel_animation(context)
+            # The finishing tick still redraws: clearing the animation alone
+            # leaves the last eased frame on screen, short of the target rect.
+            area.tag_redraw()
+            return
+        area.tag_redraw()
+
+    def _stop_panel_animation(self, context: Context) -> None:
+        """Stop the panel resize animation and clear its fields."""
+        if self._panel_area is not None:
+            try:
+                _state(self._panel_area.as_pointer()).clear_panel_anim()
+            except (AttributeError, ReferenceError):
+                pass
+            self._panel_area = None
+        if not self.editor_anim_active:
+            self.destroy_timer(context)
+
     def _stop_editor_animation(self, context: Context) -> None:
         """Stop the editor animation and its timer without snapping anywhere."""
         self.editor_anim_active = False
@@ -212,4 +270,5 @@ class AnimationController:
                 area_state.anim_target_rect = None
             except (AttributeError, ReferenceError):
                 pass
-        self.destroy_timer(context)
+        if self._panel_area is None:
+            self.destroy_timer(context)

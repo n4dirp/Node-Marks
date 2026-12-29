@@ -215,15 +215,25 @@ def draw_node_marks() -> None:
     if layout is None:
         _clear_overlay_state(state)
         return
-    panel_rect = _compute_panel_rect(
+    target_panel_rect = _compute_panel_rect(
         settings, ui_scale, space, area, region, layout.panel_w, layout.panel_h, preview_origin=state.drag_preview
     )
+    if target_panel_rect is None:
+        panel_rect = None
+    else:
+        # A Compact Mode toggle eases the panel between the two modes' rects;
+        # the layout (and its contents) already describe the target mode.
+        panel_rect = state.animated_panel_rect(target_panel_rect)
     if panel_rect is None:
         # The region is too short for the row: draw nothing (and hit
         # nothing), so the panel can never overflow under the sidebar.
         _clear_overlay_state(state)
         return
-    placed = _build_rects(layout, panel_rect[0], panel_rect[1], search_active=bool(search_query))
+    # Contents build at the target rect's origin, not the easing rect's: the
+    # dock-anchored edges (right/bottom chrome) then stay pinned to their
+    # screen edge for the whole resize, and the panel reveals or clips the
+    # contents from its free edge instead of the contents sliding with it.
+    placed = _build_rects(layout, target_panel_rect[0], target_panel_rect[1], search_active=bool(search_query))
 
     # The tree name draws in its own card beside the panel, placed by the dock
     # position, so a name of a different length never shifts the row; a free
@@ -309,7 +319,7 @@ def draw_node_marks() -> None:
             **layout_kwargs,
         )
     preview_placed = (
-        _build_rects(preview_layout, panel_rect[0], panel_rect[1], search_active=bool(search_query))
+        _build_rects(preview_layout, target_panel_rect[0], target_panel_rect[1], search_active=bool(search_query))
         if preview_layout
         else None
     )

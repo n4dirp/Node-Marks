@@ -379,8 +379,14 @@ class NODEMARKS_OT_navigate(Operator):
                 self._clear_armed_search(context, event)
             return {"RUNNING_MODAL"}
         if event.type == "TIMER":
+            handled = False
             if self._anim.editor_anim_active:
                 self._anim.apply_editor_animation(context)
+                handled = True
+            if self._anim.panel_anim_active():
+                self._anim.apply_panel_animation(context)
+                handled = True
+            if handled:
                 return {"RUNNING_MODAL"}
             return {"PASS_THROUGH"}
         # A held move, resize, reorder, or switch-scrub session pins the
@@ -686,7 +692,11 @@ class NODEMARKS_OT_navigate(Operator):
                     elif pressed[0] is HitKind.ADD:
                         self._actions._run_save_view(context, area, space, region)
                     elif pressed[0] is HitKind.COMPACT_TOGGLE:
+                        # Capture the drawn panel rect before the flip so the
+                        # resize back to the other mode's size can ease from it.
+                        start_rect = state.panel_rect
                         self._actions._toggle_compact_mode(context)
+                        self._anim.start_panel_animation(context, area, start_rect)
                     elif pressed[0] is HitKind.SCOPE:
                         self._actions._open_menu(context, area, space, region, "NODEMARKS_MT_scope_menu", "scope menu")
                     elif pressed[0] is HitKind.TREES:
