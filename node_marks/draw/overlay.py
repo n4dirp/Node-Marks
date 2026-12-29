@@ -37,6 +37,7 @@ from ..core.views import (
     _find_framed_position,
     _is_current_view,
     _list_views,
+    _overlay_search_options,
     _overlay_search_query,
     _scope_pair,
     _tree_is_storable,
@@ -143,7 +144,14 @@ def draw_node_marks() -> None:
         state.search_focused = False
         state.search_esc_armed = False
     if search_query:
-        views = tuple(view for view in scope_views if _view_matches_query(view, search_query))
+        case_sensitive, exact_match = _overlay_search_options(preferences, compact)
+        views = tuple(
+            view
+            for view in scope_views
+            if _view_matches_query(
+                view, search_query, case_sensitive=case_sensitive, exact_match=exact_match
+            )
+        )
     else:
         views = scope_views
     ui_scale = _get_ui_scale()

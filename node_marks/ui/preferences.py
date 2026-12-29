@@ -141,6 +141,20 @@ class NODEMARKS_PG_settings(PropertyGroup):
         update=_update_redraw,
     )
 
+    search_case_sensitive: BoolProperty(
+        name="Case Sensitive",
+        description="Match the search box query against view and tree names with case preserved",
+        default=False,
+        update=_update_redraw,
+    )
+
+    search_exact_match: BoolProperty(
+        name="Exact Match",
+        description="Match the search box query only when it equals a whole view or tree name",
+        default=False,
+        update=_update_redraw,
+    )
+
     use_animations: BoolProperty(
         name="Animations",
         description="Animate switching between saved views of the active node tree",

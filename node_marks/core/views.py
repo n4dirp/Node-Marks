@@ -432,33 +432,70 @@ def _view_is_listed(view, scope: str, tree, tree_type) -> bool:
     return tree is not None and _view_belongs(view, tree)
 
 
-def _view_matches_query(view, query: str) -> bool:
+def _view_matches_query(
+    view, query: str, *, case_sensitive: bool = False, exact_match: bool = False
+) -> bool:
     """Return True when *view* passes the search filter.
 
     An empty *query* filters nothing and keeps every view; otherwise the view
-    passes when its label or tree name contains the normalized *query*.
+    passes when its label or tree name matches the normalized *query*,
+    exactly or as a substring per *exact_match*, honoring *case_sensitive*.
     """
     if view is None:
         return False
     if not query:
         return True
-    return matches(query, (view.label.strip(), _view_tree_label(view)))
+    return matches(
+        query,
+        (view.label.strip(), _view_tree_label(view)),
+        exact_match=exact_match,
+        case_sensitive=case_sensitive,
+    )
 
 
-def _list_views(scene, tree, scope: str, tree_type, query: str = ""):
+def _list_views(
+    scene,
+    tree,
+    scope: str,
+    tree_type,
+    query: str = "",
+    *,
+    case_sensitive: bool = False,
+    exact_match: bool = False,
+):
     """Return the saved views the list and overlay show, in collection order.
 
     It is the single source of truth for which views appear, so the sidebar
     list and the overlay stay in sync. A non-empty *query* narrows the listed
     views by view name and tree name, the overlay search's filter under the
-    scope.
+    scope, honoring *case_sensitive* and *exact_match*.
     """
     if scene is None:
         return ()
     listed = tuple(view for view in _all_views(scene) if _view_is_listed(view, scope, tree, tree_type))
     if not query:
         return listed
-    return tuple(view for view in listed if _view_matches_query(view, query))
+    return tuple(
+        view
+        for view in listed
+        if _view_matches_query(view, query, case_sensitive=case_sensitive, exact_match=exact_match)
+    )
+
+
+def _overlay_search_options(preferences, compact: bool) -> tuple[bool, bool]:
+    """Return the search box's ``(case_sensitive, exact_match)`` options.
+
+    Both are off when the box hides, matching ``_overlay_search_query``.
+    """
+    if preferences is None or compact:
+        return (False, False)
+    settings = preferences.settings
+    if not getattr(settings, "show_search_bar", False):
+        return (False, False)
+    return (
+        bool(getattr(settings, "search_case_sensitive", False)),
+        bool(getattr(settings, "search_exact_match", False)),
+    )
 
 
 def _overlay_search_query(preferences, area_ptr: int | None, compact: bool) -> str:
@@ -471,7 +508,8 @@ def _overlay_search_query(preferences, area_ptr: int | None, compact: bool) -> s
         return ""
     if not getattr(preferences.settings, "show_search_bar", False):
         return ""
-    return normalize_query(get_area_search_query(area_ptr))
+    case_sensitive, _exact_match = _overlay_search_options(preferences, compact)
+    return normalize_query(get_area_search_query(area_ptr), case_sensitive=case_sensitive)
 
 
 def _scope_pair(preferences, space, area=None):
@@ -493,7 +531,17 @@ def _full_index(scene, tree, position: int) -> int:
     return _listed_full_index(scene, tree, "TREE", None, position)
 
 
-def _listed_full_index(scene, tree, scope: str, tree_type, position: int, query: str = "") -> int:
+def _listed_full_index(
+    scene,
+    tree,
+    scope: str,
+    tree_type,
+    position: int,
+    query: str = "",
+    *,
+    case_sensitive: bool = False,
+    exact_match: bool = False,
+) -> int:
     """Return the collection index of the *position*-th listed view, or -1.
 
     Overlay buttons and shortcuts index the listed views while the sidebar
@@ -505,7 +553,9 @@ def _listed_full_index(scene, tree, scope: str, tree_type, position: int, query:
         return -1
     index = 0
     for item, view in enumerate(_all_views(scene)):
-        if _view_is_listed(view, scope, tree, tree_type) and _view_matches_query(view, query):
+        if _view_is_listed(view, scope, tree, tree_type) and _view_matches_query(
+            view, query, case_sensitive=case_sensitive, exact_match=exact_match
+        ):
             if index == position:
                 return item
             index += 1

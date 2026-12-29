@@ -20,6 +20,7 @@ from ..core.views import (
     _frame_all_rect,
     _list_views,
     _listed_full_index,
+    _overlay_search_options,
     _overlay_search_query,
     _scope_pair,
     _show_view_tree,
@@ -57,8 +58,15 @@ class OverlayActionDispatcher:
         ``_listed_full_index`` before touching the scene collection. Returns
         False when it names no listed view.
         """
+        case_sensitive, exact_match = self._search_options(context)
         index = _listed_full_index(
-            context.scene, tree, *self._scope(context, space, area), position, self._query(context, area)
+            context.scene,
+            tree,
+            *self._scope(context, space, area),
+            position,
+            self._query(context, area),
+            case_sensitive=case_sensitive,
+            exact_match=exact_match,
         )
         if index < 0:
             return False
@@ -74,7 +82,15 @@ class OverlayActionDispatcher:
         framed view rather than an unrelated sidebar selection. While a
         switch animation runs, the animation's target rect decides.
         """
-        views = _list_views(context.scene, tree, *self._scope(context, space, area), self._query(context, area))
+        case_sensitive, exact_match = self._search_options(context)
+        views = _list_views(
+            context.scene,
+            tree,
+            *self._scope(context, space, area),
+            self._query(context, area),
+            case_sensitive=case_sensitive,
+            exact_match=exact_match,
+        )
         visible = state.anim_target_rect if state.view_animating else _get_visible_rect(region)
         position = _find_framed_position(views, region, tree, visible)
         if position >= 0:
@@ -142,11 +158,14 @@ class OverlayActionDispatcher:
         focus lands instantly, since rects from different trees share no
         meaningful sweep.
         """
+        case_sensitive, exact_match = self._search_options(context)
         views = _list_views(
             context.scene,
             getattr(space, "edit_tree", None),
             *self._scope(context, space, area),
             self._query(context, area),
+            case_sensitive=case_sensitive,
+            exact_match=exact_match,
         )
         if not 0 <= position < len(views):
             return
@@ -361,9 +380,23 @@ class OverlayActionDispatcher:
         compact = preferences is not None and bool(preferences.settings.use_compact_mode)
         return _overlay_search_query(preferences, area.as_pointer() if area is not None else None, compact)
 
+    def _search_options(self, context) -> tuple[bool, bool]:
+        """Return the overlay search box's ``(case_sensitive, exact_match)`` options."""
+        preferences = get_addon_preferences(context)
+        compact = preferences is not None and bool(preferences.settings.use_compact_mode)
+        return _overlay_search_options(preferences, compact)
+
     def _restore_at(self, context, area, space, region, tree, index: int) -> None:
         """Restore the saved view at *index* in the current list order."""
-        views = _list_views(context.scene, tree, *self._scope(context, space, area), self._query(context, area))
+        case_sensitive, exact_match = self._search_options(context)
+        views = _list_views(
+            context.scene,
+            tree,
+            *self._scope(context, space, area),
+            self._query(context, area),
+            case_sensitive=case_sensitive,
+            exact_match=exact_match,
+        )
         if 0 <= index < len(views):
             view = views[index]
             # Resolved before the switch: once the editor shows the view's

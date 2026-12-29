@@ -352,6 +352,7 @@ class NODEMARKS_PT_objects(_NodeMarksPanel):
         sub = col.column()
         sub.active = not settings.use_compact_mode
         sub.prop(settings, "show_search_bar", text="Search Box")
+
         sub.prop(settings, "show_list_menu_button", text="View List")
 
         col.prop(settings, "show_compact_toggle", text="Compact Toggle")
@@ -430,13 +431,18 @@ class NODEMARKS_PT_options(_NodeMarksPanel):
         if settings.use_sort_on_save:
             sub.prop(settings, "sort_on_save_by", text="Sort By")
 
-        col = layout.column(heading="Restore View")
-        col.prop(settings, "use_animations", text="Animation Effects")
+        sub = layout.column()
+        sub.prop(settings, "use_animations", text="Animation Effects")
 
-        col = layout.column(heading="Menus")
-        col.prop(settings, "show_menu_counts", text="Item Counts")
+        sub = layout.column(heading="Menus")
+        sub.prop(settings, "show_menu_counts", text="Item Counts")
 
         layout.prop(settings, "view_drag_action", text="Drag View")
+
+        if settings.show_search_bar:
+            sub = layout.column(heading="Search")
+            sub.prop(settings, "search_case_sensitive", text="Case Sensitive")
+            sub.prop(settings, "search_exact_match", text="Exact Match")
 
 
 def draw_node_marks_header_button(self, context) -> None:
