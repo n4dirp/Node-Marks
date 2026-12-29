@@ -26,6 +26,7 @@ DOWN_ARROW_FILE = "blender_icon_downarrow_hlt.png"
 SCOPE_FILE = "blender_icon_filter.png"
 SCOPE_FILLED_FILE = "blender_icon_filter_filled.png"
 TREES_FILE = "blender_icon_nodetree.png"
+SAVED_VIEWS_FILE = "blender_icon_saved_views.png"
 PINNED_FILE = "blender_icon_pinned.png"
 MODE_SHADING_FILE = "blender_icon_shading_rendered.png"
 MODE_GEOMETRY_FILE = "blender_icon_geometry_nodes.png"
@@ -48,6 +49,7 @@ ICON_FILES = {
     "scope": SCOPE_FILE,
     "scope_filled": SCOPE_FILLED_FILE,
     "trees": TREES_FILE,
+    "saved_views": SAVED_VIEWS_FILE,
     "pinned": PINNED_FILE,
     "mode_shading": MODE_SHADING_FILE,
     "mode_geometry": MODE_GEOMETRY_FILE,

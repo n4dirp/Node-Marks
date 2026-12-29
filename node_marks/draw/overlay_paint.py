@@ -960,7 +960,9 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
             list_text = _alpha_mul(list_text, 0.5)
         paint_button(
             menu_rect,
-            ButtonSpec(chrome=ButtonChrome.MENU, content=ButtonContent.ICON, icon="downarrow"),
+            # The saved-views glyph with a right-edge arrow, like the Tree
+            # Explorer button; the glyph stands for the saved-view list.
+            ButtonSpec(chrome=ButtonChrome.MENU, content=ButtonContent.ICON, icon="saved_views", arrow=True),
             theme,
             list_fill,
             list_text,

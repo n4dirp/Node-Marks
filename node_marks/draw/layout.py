@@ -336,7 +336,13 @@ def _compute_layout(
         labelled_w = round(icon_zone) + button_gap + round(measure(ADD_LABEL, font_size)) + text_padding
         # Keep only the room the pinned chrome minimum leaves: a narrower
         # dock falls back to the icon-only button instead of hiding the panel.
-        menu_min_w = size + button_gap if compact else (round(icon_zone) + button_gap if show_list_menu else 0)
+        if compact:
+            menu_min_w = size + button_gap
+        elif show_list_menu:
+            # The View List button reserves its right-edge arrow tail.
+            menu_min_w = round(icon_zone) + menu_arrow_tail_slot(widget_scale) + button_gap
+        else:
+            menu_min_w = 0
         min_panel_w = (
             2 * padding
             + trees_slot_w
@@ -359,7 +365,10 @@ def _compute_layout(
     menu_raw_label = ""
     menu_label = ""
     menu_chip_text = ""
-    menu_w = round(icon_zone)
+    # The non-compact View List button pairs its glyph with a right-edge arrow
+    # like the Tree Explorer button, so it reserves the arrow tail; Compact Mode
+    # recomputes its width for the label or keeps the bare icon square.
+    menu_w = round(icon_zone) + menu_arrow_tail_slot(widget_scale) if not compact else round(icon_zone)
     menu_is_current = False
     if compact and views:
         if framed_position is not None:
