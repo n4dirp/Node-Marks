@@ -157,8 +157,8 @@ class OverlayRects:
     strip_rect: Rect | None
     menu_rect: Rect | None
     trees_rect: Rect | None
-    # The empty scope's message band at the strip's start; None when the scope
-    # lists views or Compact Mode carries its own text.
+    # The no-matches message band at the strip's start; None when the search
+    # matches a view, the scope is empty, or Compact Mode carries its own text.
     placeholder_rect: Rect | None
     add_rect: Rect
     grip_rect: Rect | None
@@ -381,9 +381,6 @@ def _compute_layout(
         if search_no_match:
             # The scope lists views but the search matches none: say so.
             placeholder_label = "No Matches"
-        elif two_rows:
-            # Two Rows keeps an empty view band under the toolbar: say so.
-            placeholder_label = "No Saved Views"
     placeholder_w = (
         round(
             content_width(
@@ -675,7 +672,7 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
                     round(SEARCH_ICON_INSET * layout.icon_scale),
                 )
             strip_x += layout.search_slot_w
-    # The empty scope's message sits flush at the strip's start, where the
+    # The no-matches message sits flush at the strip's start, where the
     # view buttons would sit; it carries no hit target.
     placeholder_rect: Rect | None = None
     if layout.placeholder_w:

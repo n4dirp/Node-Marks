@@ -153,6 +153,22 @@ def test_empty_scope_shows_the_no_matches_placeholder_only():
     assert _build_rects(no_match, 0.0, 0.0).placeholder_rect is not None
 
 
+def test_two_rows_empty_scope_shows_no_placeholder():
+    empty = _compute_layout(**_base_kwargs(two_rows=True))
+    assert empty is not None
+    assert empty.two_rows
+    assert empty.placeholder_label == ""
+    assert empty.placeholder_w == 0
+    assert _build_rects(empty, 0.0, 0.0).placeholder_rect is None
+
+    # A query that matches none of the scope's views still says so.
+    no_match = _compute_layout(**_base_kwargs(two_rows=True, search_no_match=True))
+    assert no_match is not None
+    assert no_match.placeholder_label == "No Matches"
+    assert no_match.placeholder_w > 0
+    assert _build_rects(no_match, 0.0, 0.0).placeholder_rect is not None
+
+
 def test_pinned_chrome_orders_add_toggle_grip():
     views = [_StubView("Overview"), _StubView("Detail")]
     for show_trees in (False, True):
