@@ -42,6 +42,7 @@ class NODEMARKS_MT_actions_menu(Menu):
         layout.operator("nodemarks.sort_views", text="Sort All Views...", icon="SORTALPHA")
         layout.separator()
         layout.operator("nodemarks.delete_view", text="Remove View", icon="REMOVE")
+        layout.operator("nodemarks.remove_all_views", text="Remove All Views")
 
 
 class NODEMARKS_MT_view_list(Menu):

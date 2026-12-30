@@ -904,7 +904,7 @@ class NODEMARKS_OT_sort_views(Operator):
 
 
 class NODEMARKS_OT_remove_all_views(Operator):
-    """Remove every saved view listed in the current scope (asks for confirmation first)."""
+    """Remove every saved view listed in the current scope."""
 
     bl_idname = "nodemarks.remove_all_views"
     bl_label = "Remove All Views"
@@ -919,10 +919,6 @@ class NODEMARKS_OT_remove_all_views(Operator):
         if tree is None or scene is None:
             return False
         return len(_listed_slots(context, scene, tree, space)) > 0
-
-    def invoke(self, context: Context, event):
-        """Ask for confirmation before removing the listed views."""
-        return context.window_manager.invoke_confirm(self, event)
 
     def execute(self, context: Context) -> set[str]:
         """Remove the scope's listed views from the scene and reset the selection."""
