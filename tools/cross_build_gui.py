@@ -179,7 +179,11 @@ def run_tests() -> None:
 
     # Rename via EXEC (no dialog).
     run_op("rename_view", new_label="Renamed View")
-    check("rename stored", scene.node_marks[settings.active_view_index].label == "Renamed View", scene.node_marks[settings.active_view_index].label)
+    check(
+        "rename stored",
+        scene.node_marks[settings.active_view_index].label == "Renamed View",
+        scene.node_marks[settings.active_view_index].label,
+    )
 
     # Reorder: select the last view and move it up so it swaps with its neighbour.
     settings.active_view_index = len(scene.node_marks) - 1

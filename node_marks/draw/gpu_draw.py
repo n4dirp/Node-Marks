@@ -22,6 +22,7 @@ GPUShaderCreateInfo = gpu.types.GPUShaderCreateInfo
 
 _FILL_SDF_SHADER: gpu.types.GPUShader | None = None
 _BORDER_SDF_SHADER: gpu.types.GPUShader | None = None
+_VARYING_FILL_SHADER: gpu.types.GPUShader | None = None
 _TINTED_IMAGE_SHADER: gpu.types.GPUShader | None = None
 _HORIZONTAL_FADE_SHADER: gpu.types.GPUShader | None = None
 _BATCH_CACHE: dict[tuple, Any] = {}
@@ -80,6 +81,32 @@ _BORDER_FRAG_SRC = (
 """
 )
 
+# Per-corner variant, where the radius comes from a vec4 of corner radii in
+# (TL, TR, BR, BL) order, selected by the sign of the local coordinate. Joined
+# chrome rows paint their shared outline and per-button fills through it: the
+# row's outer corners round whole while seam corners stay near-square.
+_SD_ROUND_RECT_VARYING_SRC = """
+float sdRoundRectVarying(vec2 p, vec2 b, vec4 r) {
+    float radius = mix(
+        mix(r.w, r.z, step(0.0, p.x)),
+        mix(r.x, r.y, step(0.0, p.x)),
+        step(0.0, p.y)
+    );
+    vec2 q = abs(p) - b + radius;
+    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - radius;
+}
+"""
+
+_FILL_FRAG_VARYING_SRC = (
+    _SD_ROUND_RECT_VARYING_SRC
+    + """void main() {
+    float dist = sdRoundRectVarying(vUv, halfSize, radii);
+    float alpha = 1.0 - smoothstep(0.0, 1.0, dist);
+    fragColor = vec4(color.rgb, color.a * alpha);
+}
+"""
+)
+
 
 def _convert_channel(channel: float) -> float:
     """Convert one sRGB channel value to linear space."""
@@ -112,6 +139,12 @@ def _push_border(info) -> None:
     """Declare the rounded-rect constants plus the border's line width."""
     _push_round_rect(info)
     info.push_constant("FLOAT", "lineWidth")
+
+
+def _push_varying(info) -> None:
+    """Declare the per-corner rounded-rect half-size and radii constants."""
+    info.push_constant("VEC2", "halfSize")
+    info.push_constant("VEC4", "radii")
 
 
 def _create_quad_shader(name: str, frag_src: str, extras: Callable[[GPUShaderCreateInfo], None]) -> gpu.types.GPUShader:
@@ -151,6 +184,14 @@ def _get_sdf_border_shader() -> gpu.types.GPUShader:
     if _BORDER_SDF_SHADER is None:
         _BORDER_SDF_SHADER = _create_quad_shader("border", _BORDER_FRAG_SRC, _push_border)
     return _BORDER_SDF_SHADER
+
+
+def _get_varying_fill_shader() -> gpu.types.GPUShader:
+    """Return the cached per-corner fill shader, creating it on first use."""
+    global _VARYING_FILL_SHADER
+    if _VARYING_FILL_SHADER is None:
+        _VARYING_FILL_SHADER = _create_quad_shader("fill_varying", _FILL_FRAG_VARYING_SRC, _push_varying)
+    return _VARYING_FILL_SHADER
 
 
 def _get_cached_quad_batch(shader: gpu.types.GPUShader, w: float, h: float, pad: float = 2.0) -> Any:
@@ -279,6 +320,45 @@ def _draw_rounded_rect_border(
 ) -> None:
     """Stroke a rounded rect border with its lower-left corner at (*x*, *y*)."""
     _draw_sdf_round_rect(x, y, width, height, radius, color, _get_sdf_border_shader(), line_width)
+
+
+def _draw_sdf_round_rect_varying(
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    radii: tuple[float, float, float, float],
+    color: tuple[float, ...],
+    shader: gpu.types.GPUShader,
+    line_width: float | None = None,
+) -> None:
+    """Draw a per-corner rounded rect through *shader* at (*x*, *y*).
+
+    *radii* orders the corners (TL, TR, BR, BL); each is clamped to half the
+    rect's shorter side. *line_width* is passed to the shader as the stroke
+    width when set.
+    """
+    if width <= 0 or height <= 0:
+        return
+    max_r = min(width / 2, height / 2)
+    radii = tuple(max(0.0, min(radius, max_r)) for radius in radii)
+    half_w, half_h = width / 2, height / 2
+    batch = _get_cached_quad_batch(shader, width, height, pad=0.0)
+    shader.bind()
+    shader.uniform_float("ModelViewProjectionMatrix", _translated_mvp(x + half_w, y + half_h))
+    shader.uniform_float("color", _srgb_to_linear(color))
+    shader.uniform_float("halfSize", (half_w, half_h))
+    shader.uniform_float("radii", radii)
+    if line_width is not None:
+        shader.uniform_float("lineWidth", line_width)
+    batch.draw(shader)
+
+
+def _draw_filled_rounded_rect_varying(
+    x: float, y: float, width: float, height: float, radii: tuple[float, float, float, float], color: tuple[float, ...]
+) -> None:
+    """Draw a filled per-corner rounded rect with its lower-left corner at (*x*, *y*)."""
+    _draw_sdf_round_rect_varying(x, y, width, height, radii, color, _get_varying_fill_shader())
 
 
 def _draw_dashed_vline(

@@ -68,6 +68,7 @@ for _module in (
     "core.constants",
     "core.helpers",
     "core.overlay",
+    "core.chrome",
     "core.state",
     "core.theme",
     "draw.gpu_draw",
@@ -501,3 +502,23 @@ def test_two_rows_add_button_carries_the_save_view_label():
         round(two.icon_zone) + two.button_gap + round(_measure(_layout.ADD_LABEL, two.font_size)) + two.text_padding
     )
     assert two.add_w > one.add_w
+
+
+def test_joined_chrome_row_places_the_save_pair_flush():
+    """The save group places flush and publishes one joined row."""
+    layout = _compute_layout(**_base_kwargs())
+    assert layout is not None
+    placed = _build_rects(layout, 10.0, 20.0)
+    assert len(placed.joined_chrome) == 1
+    row = placed.joined_chrome[0]
+    kinds = [kind for kind, _rect in row.members]
+    assert kinds == [HitKind.ADD, HitKind.CREATE_VIEWS]
+    # The pair sits flush: the create button starts where the add button ends.
+    add_rect = placed.add_rect
+    create_rect = placed.create_rect
+    assert create_rect[0] == add_rect[0] + add_rect[2]
+    assert row.rect == (add_rect[0], add_rect[1], add_rect[2] + create_rect[2], add_rect[3])
+    # Both members keep their own hit targets.
+    hit_kinds = {entry.kind for entry in placed.hits}
+    assert HitKind.ADD in hit_kinds
+    assert HitKind.CREATE_VIEWS in hit_kinds

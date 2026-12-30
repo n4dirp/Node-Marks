@@ -78,6 +78,7 @@ for _module in (
     "core.constants",
     "core.helpers",
     "core.overlay",
+    "core.chrome",
     "core.state",
     "core.theme",
     "core.buttons",

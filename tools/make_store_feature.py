@@ -54,8 +54,7 @@ def dot_grid(base: Image.Image) -> None:
     step, radius = px(15), max(1, px(0.8))
     for x in range(px(10), W, step):
         for y in range(px(10), H, step):
-            d.ellipse([x - radius, y - radius, x + radius, y + radius],
-                      fill=(255, 255, 255, 16))
+            d.ellipse([x - radius, y - radius, x + radius, y + radius], fill=(255, 255, 255, 16))
     base.alpha_composite(overlay)
 
 
@@ -71,17 +70,18 @@ def green_glow(base: Image.Image) -> None:
 def draw_icon(base: Image.Image) -> None:
     """Vector brand mark: two bookmarks with a switch arrow, in brand green."""
     d = ImageDraw.Draw(base)
-    top = [(px(16), px(16)), (px(34), px(16)), (px(34), px(31)),
-           (px(25), px(25.5)), (px(16), px(31))]
-    bottom = [(px(20), px(34)), (px(38), px(34)), (px(38), px(49)),
-              (px(29), px(43.5)), (px(20), px(49))]
+    top = [(px(16), px(16)), (px(34), px(16)), (px(34), px(31)), (px(25), px(25.5)), (px(16), px(31))]
+    bottom = [(px(20), px(34)), (px(38), px(34)), (px(38), px(49)), (px(29), px(43.5)), (px(20), px(49))]
     d.polygon(top, fill=GREEN)
     d.polygon(bottom, fill=GREEN)
     # Switch arrow: down the right side, then left into the lower bookmark.
-    d.line([(px(41), px(19)), (px(46), px(19)), (px(46), px(43)), (px(41), px(43))],
-           fill=GREEN, width=max(2, px(3)), joint="curve")
-    d.polygon([(px(41), px(43)), (px(46), px(39.5)), (px(46), px(46.5))],
-              fill=GREEN)
+    d.line(
+        [(px(41), px(19)), (px(46), px(19)), (px(46), px(43)), (px(41), px(43))],
+        fill=GREEN,
+        width=max(2, px(3)),
+        joint="curve",
+    )
+    d.polygon([(px(41), px(43)), (px(46), px(39.5)), (px(46), px(46.5))], fill=GREEN)
 
 
 def curve(draw: ImageDraw.ImageDraw, start, control, end, fill, width_px=1.2) -> None:
@@ -99,15 +99,12 @@ def pill(draw: ImageDraw.ImageDraw, box, label: str, filled: bool, size_px=7) ->
     """Small interface pill inside the editor mockup."""
     x0, y0, x1, y1 = (px(v) for v in box)
     if filled:
-        draw.rounded_rectangle([x0, y0, x1, y1], radius=px(5),
-                               fill=GREEN, outline=GREEN)
+        draw.rounded_rectangle([x0, y0, x1, y1], radius=px(5), fill=GREEN, outline=GREEN)
         colour, face = GREEN_DARK, font("segoeuib.ttf", size_px)
     else:
-        draw.rounded_rectangle([x0, y0, x1, y1], radius=px(5),
-                               fill=(56, 56, 56), outline=(90, 90, 90))
+        draw.rounded_rectangle([x0, y0, x1, y1], radius=px(5), fill=(56, 56, 56), outline=(90, 90, 90))
         colour, face = GREY, font("segoeui.ttf", size_px)
-    draw.text(((x0 + x1) / 2, (y0 + y1) / 2), label, font=face, fill=colour,
-              anchor="mm")
+    draw.text(((x0 + x1) / 2, (y0 + y1) / 2), label, font=face, fill=colour, anchor="mm")
 
 
 def node_box(draw: ImageDraw.ImageDraw, box, label: str, active: bool) -> None:
@@ -116,17 +113,20 @@ def node_box(draw: ImageDraw.ImageDraw, box, label: str, active: bool) -> None:
     fill = (42, 52, 30) if active else NODE_FILL
     edge = GREEN if active else (84, 84, 84)
     width = max(1, px(1.4 if active else 1))
-    draw.rounded_rectangle([x0, y0, x1, y1], radius=px(4), fill=fill,
-                           outline=edge, width=width)
-    draw.line([(x0, y0 + px(8)), (x1, y0 + px(8))],
-              fill=GREEN if active else (70, 70, 70), width=max(1, px(1)))
-    draw.text((x0 + px(6), y0 + px(12)), label, font=font("segoeui.ttf", 6),
-              fill=WHITE if active else GREY, anchor="la")
+    draw.rounded_rectangle([x0, y0, x1, y1], radius=px(4), fill=fill, outline=edge, width=width)
+    draw.line([(x0, y0 + px(8)), (x1, y0 + px(8))], fill=GREEN if active else (70, 70, 70), width=max(1, px(1)))
+    draw.text(
+        (x0 + px(6), y0 + px(12)), label, font=font("segoeui.ttf", 6), fill=WHITE if active else GREY, anchor="la"
+    )
     # Sockets.
-    draw.ellipse([x0 - px(3), (y0 + y1) / 2 - px(2), x0 + px(3), (y0 + y1) / 2 + px(2)],
-                 fill=GREEN if active else (120, 120, 120))
-    draw.ellipse([x1 - px(3), (y0 + y1) / 2 - px(2), x1 + px(3), (y0 + y1) / 2 + px(2)],
-                 fill=GREEN if active else (120, 120, 120))
+    draw.ellipse(
+        [x0 - px(3), (y0 + y1) / 2 - px(2), x0 + px(3), (y0 + y1) / 2 + px(2)],
+        fill=GREEN if active else (120, 120, 120),
+    )
+    draw.ellipse(
+        [x1 - px(3), (y0 + y1) / 2 - px(2), x1 + px(3), (y0 + y1) / 2 + px(2)],
+        fill=GREEN if active else (120, 120, 120),
+    )
 
 
 def editor_card(base: Image.Image) -> None:
@@ -134,27 +134,22 @@ def editor_card(base: Image.Image) -> None:
     # Soft drop shadow.
     shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     sd = ImageDraw.Draw(shadow)
-    sd.rounded_rectangle([px(190), px(20), px(298), px(163)], radius=px(10),
-                         fill=(0, 0, 0, 150))
+    sd.rounded_rectangle([px(190), px(20), px(298), px(163)], radius=px(10), fill=(0, 0, 0, 150))
     shadow = shadow.filter(ImageFilter.GaussianBlur(px(5)))
     base.alpha_composite(shadow)
 
     d = ImageDraw.Draw(base)
     card = (186, 16, 294, 159)
-    d.rounded_rectangle([px(v) for v in card], radius=px(10),
-                        fill=CARD, outline=CARD_EDGE, width=max(1, px(1)))
+    d.rounded_rectangle([px(v) for v in card], radius=px(10), fill=CARD, outline=CARD_EDGE, width=max(1, px(1)))
 
     # Title bar: window dots + editor name.
     for i in range(3):
         cx = px(194 + i * 8)
-        d.ellipse([cx - px(2.5), px(21), cx + px(2.5), px(26)],
-                  fill=(110, 110, 110) if i else GREEN)
-    d.text((px(218), px(20)), "Node Editor", font=font("segoeui.ttf", 7),
-           fill=GREY_DIM, anchor="la")
+        d.ellipse([cx - px(2.5), px(21), cx + px(2.5), px(26)], fill=(110, 110, 110) if i else GREEN)
+    d.text((px(218), px(20)), "Node Editor", font=font("segoeui.ttf", 7), fill=GREY_DIM, anchor="la")
 
     # Saved-view overlay strip.
-    d.rounded_rectangle([px(192), px(32), px(288), px(54)], radius=px(6),
-                        fill=PANEL, outline=(80, 80, 80))
+    d.rounded_rectangle([px(192), px(32), px(288), px(54)], radius=px(6), fill=PANEL, outline=(80, 80, 80))
     pill(d, (194, 34, 224, 52), "1  Main", filled=True)
     pill(d, (226, 34, 250, 52), "2  UVs", filled=False)
     pill(d, (252, 34, 286, 52), "3  Detail", filled=False)
@@ -170,23 +165,18 @@ def editor_card(base: Image.Image) -> None:
 
     # Footer: how many views are saved.
     d.ellipse([px(196), px(144.5), px(200.5), px(149)], fill=GREEN)
-    d.text((px(204), px(143)), "3 saved views", font=font("segoeui.ttf", 6.5),
-           fill=GREY_DIM, anchor="la")
+    d.text((px(204), px(143)), "3 saved views", font=font("segoeui.ttf", 6.5), fill=GREY_DIM, anchor="la")
 
 
 def left_column(base: Image.Image) -> None:
     """Mark, wordmark, promise, and shortcut pills."""
     draw_icon(base)
     d = ImageDraw.Draw(base)
-    d.text((px(60), px(13)), "Node", font=font("segoeui.ttf", 17),
-           fill=GREEN, anchor="la")
-    d.text((px(60), px(30)), "Marks", font=font("segoeuib.ttf", 30),
-           fill=GREEN, anchor="la")
+    d.text((px(60), px(13)), "Node", font=font("segoeui.ttf", 17), fill=GREEN, anchor="la")
+    d.text((px(60), px(30)), "Marks", font=font("segoeuib.ttf", 30), fill=GREEN, anchor="la")
     d.rounded_rectangle([px(16), px(68), px(50), px(72)], radius=px(2), fill=GREEN)
-    d.text((px(16), px(82)), "Save views.", font=font("segoeuib.ttf", 17),
-           fill=WHITE, anchor="la")
-    d.text((px(16), px(104)), "Jump between trees.", font=font("segoeui.ttf", 17),
-           fill=GREY, anchor="la")
+    d.text((px(16), px(82)), "Save views.", font=font("segoeuib.ttf", 17), fill=WHITE, anchor="la")
+    d.text((px(16), px(104)), "Jump between trees.", font=font("segoeui.ttf", 17), fill=GREY, anchor="la")
 
     # Shortcut pills.
     for box, label, filled in (
@@ -196,14 +186,12 @@ def left_column(base: Image.Image) -> None:
         x0, y0, x1, y1 = (px(v) for v in box)
         if filled:
             d.rounded_rectangle([x0, y0, x1, y1], radius=px(10), fill=GREEN)
-            d.text(((x0 + x1) / 2, (y0 + y1) / 2), label,
-                   font=font("segoeuib.ttf", 9), fill=GREEN_DARK, anchor="mm")
+            d.text(((x0 + x1) / 2, (y0 + y1) / 2), label, font=font("segoeuib.ttf", 9), fill=GREEN_DARK, anchor="mm")
         else:
-            d.rounded_rectangle([x0, y0, x1, y1], radius=px(10),
-                                fill=(0, 0, 0, 0), outline=GREEN,
-                                width=max(1, px(1.2)))
-            d.text(((x0 + x1) / 2, (y0 + y1) / 2), label,
-                   font=font("segoeui.ttf", 9), fill=GREEN, anchor="mm")
+            d.rounded_rectangle(
+                [x0, y0, x1, y1], radius=px(10), fill=(0, 0, 0, 0), outline=GREEN, width=max(1, px(1.2))
+            )
+            d.text(((x0 + x1) / 2, (y0 + y1) / 2), label, font=font("segoeui.ttf", 9), fill=GREEN, anchor="mm")
 
 
 def main() -> None:

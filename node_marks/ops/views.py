@@ -131,9 +131,7 @@ def _reveal_view_button(context, area, space, view) -> None:
     compact = preferences is not None and bool(preferences.settings.use_compact_mode)
     query = _overlay_search_query(preferences, area.as_pointer() if area is not None else None, compact)
     case_sensitive, exact_match = _overlay_search_options(preferences, compact)
-    views = _list_views(
-        scene, tree, scope, tree_type, query, case_sensitive=case_sensitive, exact_match=exact_match
-    )
+    views = _list_views(scene, tree, scope, tree_type, query, case_sensitive=case_sensitive, exact_match=exact_match)
     for position, candidate in enumerate(views):
         try:
             if candidate.as_pointer() == view.as_pointer():

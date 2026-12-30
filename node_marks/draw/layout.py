@@ -15,6 +15,13 @@ from dataclasses import dataclass
 from math import ceil, floor
 
 from ..core.buttons import _chip_height, _fit_row_width, _group_gaps, _group_spans, _reveal_scroll, _scroll_clamp
+from ..core.chrome import (
+    CHROME_BUTTONS,
+    CHROME_ORDER,
+    ChromeRow,
+    chrome_button,
+    chrome_group_spans,
+)
 from ..core.constants import (
     BUTTON_GAP,
     BUTTON_GROUP_GAP,
@@ -49,7 +56,7 @@ from .search_bar import _search_clear_rect
 
 Measure = Callable[[str, int], float]
 
-ADD_LABEL = "Save View"
+ADD_LABEL = chrome_button(HitKind.ADD).label
 
 
 def _button_label(view, index: int) -> str:
@@ -175,6 +182,9 @@ class OverlayRects:
     search_clear_rect: Rect | None
     # Hit targets in priority order (first match wins); see _hit_test.
     hits: tuple[HitEntry, ...]
+    # Joined chrome rows: runs of grouped buttons placed flush and painted as
+    # one box with shared seams (see core/chrome.py).
+    joined_chrome: tuple[ChromeRow, ...] = ()
 
 
 def _group_card_width(label: str, sub_font_size: int, widget_scale: float, icon_scale: float, measure: Measure) -> int:
@@ -279,8 +289,9 @@ def _compute_layout(
     grip_gap = button_gap if show_grip else 0
     # The Compact Mode toggle sits before the grip, sized like it, with a
     # separator in the gap before it like the tree explorer's.
+    compact_def = chrome_button(HitKind.COMPACT_TOGGLE)
     compact_w = round(icon_zone) if show_compact_button else 0
-    compact_sep_w = max(1, round(widget_scale)) if show_compact_button else 0
+    compact_sep_w = max(1, round(widget_scale)) if show_compact_button and compact_def.separator_before else 0
     compact_gap = button_gap + compact_sep_w + button_gap if show_compact_button else 0
     # Outside This Tree, same-tree neighbors pull closer so the wider gap
     # marks a change of tree.
@@ -311,21 +322,25 @@ def _compute_layout(
             for offset in range(length):
                 widths[start + offset] += share + (1 if offset < remainder else 0)
     # The scope button anchors the row's start; a missing texture drops the slot.
+    scope_def = chrome_button(HitKind.SCOPE)
     scope_spec: ButtonSpec | None = None
     icon_slot_w = 0
     icon_btn_w = 0
     if scope_icon_available and show_scope_button and scope in ("TREE", "SUB_TYPE", "SAME_TYPE", "ALL_TYPES"):
         # A filled filter marks a restricted scope; All Types keeps the outline.
         scope_spec = ButtonSpec(
-            chrome=ButtonChrome.MENU,
-            content=ButtonContent.ICON,
+            chrome=scope_def.chrome,
+            content=scope_def.content,
             icon="scope" if scope == "ALL_TYPES" else "scope_filled",
-            arrow=True,
+            arrow=scope_def.arrow,
         )
-        icon_btn_w = round(icon_zone) + menu_arrow_tail_slot(widget_scale)
+        icon_tail = menu_arrow_tail_slot(widget_scale) if scope_def.arrow else 0
+        icon_btn_w = round(icon_zone) + icon_tail
         icon_slot_w = icon_btn_w + round(BUTTON_GAP * widget_scale)
-    trees_w = round(icon_zone) + menu_arrow_tail_slot(widget_scale) if show_trees_button else 0
-    trees_sep_w = max(1, round(widget_scale)) if show_trees_button else 0
+    trees_def = chrome_button(HitKind.TREES)
+    trees_tail = menu_arrow_tail_slot(widget_scale) if trees_def.arrow else 0
+    trees_w = round(icon_zone) + trees_tail if show_trees_button else 0
+    trees_sep_w = max(1, round(widget_scale)) if show_trees_button and trees_def.separator_after else 0
     trees_slot_w = trees_w + button_gap + trees_sep_w + button_gap if show_trees_button else 0
     add_w = round(icon_zone)
     # The create-views button pairs with the add button: an icon square
@@ -651,6 +666,30 @@ def _compute_layout(
     )
 
 
+def _combined_rect(rects: Sequence[Rect]) -> Rect:
+    """Return the bounding rect covering every rect in *rects*."""
+    x0 = min(rect[0] for rect in rects)
+    y0 = min(rect[1] for rect in rects)
+    x1 = max(rect[0] + rect[2] for rect in rects)
+    y1 = max(rect[1] + rect[3] for rect in rects)
+    return (x0, y0, x1 - x0, y1 - y0)
+
+
+def _joined_chrome_rows(rects: dict[HitKind, Rect]) -> tuple[ChromeRow, ...]:
+    """Return the joined chrome rows the placed rects cover, in draw order.
+
+    Consecutive registry defs sharing a group form one row when every member
+    has a placed rect; a run missing a member breaks instead of joining.
+    """
+    defs = [CHROME_BUTTONS[kind] for kind in CHROME_ORDER if kind in rects]
+    rows: list[ChromeRow] = []
+    for start, length in chrome_group_spans(defs):
+        run = defs[start : start + length]
+        members = tuple((def_.kind, rects[def_.kind]) for def_ in run)
+        rows.append(ChromeRow(members=members, rect=_combined_rect([rects[def_.kind] for def_ in run])))
+    return tuple(rows)
+
+
 def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_active: bool = False) -> OverlayRects:
     """Place a fitted *layout* at (*panel_x*, *panel_y*) and return its hit rects.
 
@@ -803,6 +842,19 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
     if strip_rect is not None:
         hits.append(HitEntry(HitKind.STRIP, strip_rect))
     hits.append(HitEntry(HitKind.PANEL, panel_rect))
+    # The grouped chrome buttons sit flush; the registry's group names over
+    # the placed rects name the joined rows the paint layer draws as one box.
+    chrome_rects: dict[HitKind, Rect] = {HitKind.ADD: add_rect, HitKind.CREATE_VIEWS: create_rect}
+    if trees_rect is not None:
+        chrome_rects[HitKind.TREES] = trees_rect
+    if icon_rect is not None:
+        chrome_rects[HitKind.SCOPE] = icon_rect
+    if menu_rect is not None:
+        chrome_rects[HitKind.MENU] = menu_rect
+    if compact_rect is not None:
+        chrome_rects[HitKind.COMPACT_TOGGLE] = compact_rect
+    if grip_rect is not None:
+        chrome_rects[HitKind.GRIP] = grip_rect
     return OverlayRects(
         panel_rect=panel_rect,
         button_y=button_y,
@@ -819,4 +871,5 @@ def _build_rects(layout: OverlayLayout, panel_x: float, panel_y: float, search_a
         search_rect=search_rect,
         search_clear_rect=search_clear_rect,
         hits=tuple(hits),
+        joined_chrome=_joined_chrome_rows(chrome_rects),
     )

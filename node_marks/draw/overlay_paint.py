@@ -13,6 +13,7 @@ from math import floor
 import gpu
 
 from ..core.buttons import _chip_height, _scroll_thumb_metrics, _span_is_skipped
+from ..core.chrome import chrome_button, joined_chrome_kinds, row_fill_geometry
 from ..core.constants import (
     BUTTON_ICON_SIZE,
     CHROME_SHADOW_COLOR,
@@ -59,12 +60,15 @@ from .button_chrome import (
     icon_square,
     interaction_colors,
     paint_button,
+    palette_border,
+    spec_for,
 )
 from .gpu_draw import (
     _begin_scissor,
     _draw_centered_text,
     _draw_dashed_vline,
     _draw_filled_rounded_rect,
+    _draw_filled_rounded_rect_varying,
     _draw_horizontal_fade,
     _draw_rounded_rect_border,
     _end_scissor,
@@ -88,19 +92,11 @@ class OverlayPaintColors:
     preview_fills: list
     preview_texts: list
     preview_currents: list[bool]
-    menu_fill: tuple
-    menu_text: tuple
-    trees_fill: tuple
-    trees_text: tuple
-    scope_fill: tuple
-    scope_text: tuple
-    add_fill: tuple
-    add_text: tuple
+    # Interaction colors per chrome button, keyed by hit kind; the registry
+    # (core/chrome.py) drives which buttons get one.
+    chrome_fills: dict
+    chrome_texts: dict
     add_disabled: bool
-    create_fill: tuple
-    create_text: tuple
-    compact_fill: tuple
-    compact_text: tuple
 
 
 @dataclass(frozen=True)
@@ -884,8 +880,8 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
             placed.icon_rect,
             layout.scope_spec,
             theme,
-            colors.scope_fill,
-            colors.scope_text,
+            colors.chrome_fills[HitKind.SCOPE],
+            colors.chrome_texts[HitKind.SCOPE],
             widget_scale,
             icon_scale,
         )
@@ -941,10 +937,10 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
         # The tree explorer button opens the node tree list menu.
         paint_button(
             trees_rect,
-            ButtonSpec(chrome=ButtonChrome.MENU, content=ButtonContent.ICON, icon="trees", arrow=True),
+            spec_for(chrome_button(HitKind.TREES)),
             theme,
-            colors.trees_fill,
-            colors.trees_text,
+            colors.chrome_fills[HitKind.TREES],
+            colors.chrome_texts[HitKind.TREES],
             widget_scale,
             icon_scale,
         )
@@ -954,7 +950,7 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
         # like the disabled save button over the panel backdrop, but the
         # press still opens the menu's "No Saved Views" message. A filtered
         # list still has views to show, so the button stays lit.
-        list_fill, list_text = colors.menu_fill, colors.menu_text
+        list_fill, list_text = colors.chrome_fills[HitKind.MENU], colors.chrome_texts[HitKind.MENU]
         if not frame.scope_view_present:
             list_fill = _alpha_mul(list_fill, 0.5)
             list_text = _alpha_mul(list_text, 0.5)
@@ -962,7 +958,7 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
             menu_rect,
             # The saved-views glyph with a right-edge arrow, like the Tree
             # Explorer button; the glyph stands for the saved-view list.
-            ButtonSpec(chrome=ButtonChrome.MENU, content=ButtonContent.ICON, icon="saved_views", arrow=True),
+            spec_for(chrome_button(HitKind.MENU)),
             theme,
             list_fill,
             list_text,
@@ -973,7 +969,7 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
         # An empty scope leaves the button nothing to list: it washes out
         # like the disabled non-compact list button over the panel backdrop,
         # but the press still opens the menu's "No Saved Views" message.
-        menu_fill, menu_text = colors.menu_fill, colors.menu_text
+        menu_fill, menu_text = colors.chrome_fills[HitKind.MENU], colors.chrome_texts[HitKind.MENU]
         if not frame.scope_view_present:
             menu_fill = _alpha_mul(menu_fill, 0.5)
             menu_text = _alpha_mul(menu_text, 0.5)
@@ -1034,9 +1030,67 @@ def paint_chrome(frame: OverlayPaintFrame) -> None:
             _paint_glyph(menu_rect, "downarrow", menu_text, icon_scale)
 
 
+def paint_chrome_rows(frame: OverlayPaintFrame) -> None:
+    """Paint joined chrome rows as one box with shared seams.
+
+    A group's buttons sit flush: the row paints one outline around the run,
+    each member's fill inset by half the border width at the seams so the
+    shared outline centers between them, and a seam line marks each internal
+    boundary. The outline takes its palette from the first member; the
+    members' own fills keep their palettes.
+    """
+    placed = frame.placed
+    if not placed.joined_chrome:
+        return
+    theme = frame.theme
+    widget_scale = frame.widget_scale
+    border_width = theme.border_width
+    shadow_offset = round(1 * widget_scale)
+    for row in placed.joined_chrome:
+        members = row.members
+        border_color = palette_border(theme, chrome_button(members[0][0]).chrome)
+        x, y, width, height = row.rect
+        _draw_filled_rounded_rect(
+            x + theme.radius,
+            y - shadow_offset,
+            width - 2 * theme.radius,
+            shadow_offset,
+            0,
+            CHROME_SHADOW_COLOR,
+        )
+        _draw_rounded_rect_border(x, y, width, height, theme.radius, border_color, border_width)
+        for index, (kind, rect) in enumerate(members):
+            fill_x, fill_w, radii = row_fill_geometry(rect[0], rect[2], index, len(members), border_width, theme.radius)
+            _draw_filled_rounded_rect_varying(
+                fill_x,
+                y + border_width,
+                fill_w,
+                height - 2 * border_width,
+                radii,
+                frame.colors.chrome_fills[kind],
+            )
+        # A seam line at each internal boundary, snapped to whole pixels: the
+        # border width can fall below one pixel, and a sub-pixel seam lands
+        # between fragment centers where anti-aliasing fades it away.
+        for index in range(1, len(members)):
+            seam_x = members[index][1][0]
+            seam_x0 = round(seam_x - border_width / 2.0)
+            seam_y0 = round(y + border_width)
+            seam_w = max(1.0, round(seam_x + border_width / 2.0) - seam_x0)
+            seam_h = max(1.0, round(y + height - border_width) - seam_y0)
+            _draw_filled_rounded_rect(seam_x0, seam_y0, seam_w, seam_h, 0, border_color)
+
+
 def paint_add_button(frame: OverlayPaintFrame) -> None:
-    """Paint the pinned Add button's box."""
+    """Paint the pinned Add button's box, unless a joined row owns it.
+
+    The add button groups with the create-views button: when that pair paints
+    as one joined box, the row draws the chrome and this pass skips it; the
+    glyph and label still paint over the row's fill below.
+    """
     colors = frame.colors
+    if HitKind.ADD in joined_chrome_kinds(frame.placed.joined_chrome):
+        return
     paint_button(
         frame.placed.add_rect,
         ButtonSpec(
@@ -1046,8 +1100,8 @@ def paint_add_button(frame: OverlayPaintFrame) -> None:
             border_alpha=0.5 if colors.add_disabled else 1.0,
         ),
         frame.theme,
-        colors.add_fill,
-        colors.add_text,
+        colors.chrome_fills[HitKind.ADD],
+        colors.chrome_texts[HitKind.ADD],
         frame.widget_scale,
         frame.icon_scale,
     )
@@ -1057,14 +1111,26 @@ def paint_create_button(frame: OverlayPaintFrame) -> None:
     """Paint the create-views menu button flush beside the Add button.
 
     It opens a menu, so it paints with the menu palette the other
-    menu-opening buttons use rather than the tool palette.
+    menu-opening buttons use rather than the tool palette. Inside a joined
+    row the box belongs to the row: only the glyph paints here, over the
+    row's shared fill.
     """
+    placed = frame.placed
+    def_ = chrome_button(HitKind.CREATE_VIEWS)
+    if HitKind.CREATE_VIEWS in joined_chrome_kinds(placed.joined_chrome):
+        _paint_glyph(
+            icon_square(placed.create_rect, frame.widget_scale),
+            def_.icon,
+            frame.colors.chrome_texts[HitKind.CREATE_VIEWS],
+            frame.icon_scale,
+        )
+        return
     paint_button(
-        frame.placed.create_rect,
-        ButtonSpec(chrome=ButtonChrome.MENU, content=ButtonContent.ICON, icon="downarrow"),
+        placed.create_rect,
+        spec_for(def_),
         frame.theme,
-        frame.colors.create_fill,
-        frame.colors.create_text,
+        frame.colors.chrome_fills[HitKind.CREATE_VIEWS],
+        frame.colors.chrome_texts[HitKind.CREATE_VIEWS],
         frame.widget_scale,
         frame.icon_scale,
     )
@@ -1110,16 +1176,18 @@ def paint_add_content(frame: OverlayPaintFrame) -> None:
     """Paint the Add button's glyph and, on an empty scope, its label after drag feedback."""
     layout = frame.layout
     add_rect = frame.placed.add_rect
+    add_text = frame.colors.chrome_texts[HitKind.ADD]
+    add_icon = chrome_button(HitKind.ADD).icon
     if not layout.add_label:
-        _paint_glyph(add_rect, "add", frame.colors.add_text, frame.icon_scale)
+        _paint_glyph(add_rect, add_icon, add_text, frame.icon_scale)
         return
     square = icon_square(add_rect, frame.widget_scale)
-    _paint_glyph(square, "add", frame.colors.add_text, frame.icon_scale)
+    _paint_glyph(square, add_icon, add_text, frame.icon_scale)
     label_x = square[0] + square[2] + layout.button_gap
     _draw_button_label(
         (label_x, add_rect[1], add_rect[0] + add_rect[2] - label_x - layout.text_padding, add_rect[3]),
         layout.add_label,
-        frame.colors.add_text,
+        add_text,
         frame.theme,
         frame.widget_scale,
         left_align=True,
@@ -1139,14 +1207,13 @@ def paint_compact_toggle(frame: OverlayPaintFrame) -> None:
             _paint_divider(frame.placed.create_rect, frame.layout.compact_sep_w, frame.theme, frame.layout.button_gap)
         paint_button(
             compact_rect,
-            ButtonSpec(
-                chrome=ButtonChrome.TOOL,
-                content=ButtonContent.ICON,
+            spec_for(
+                chrome_button(HitKind.COMPACT_TOGGLE),
                 icon="fullscreen_enter" if frame.compact else "fullscreen_exit",
             ),
             frame.theme,
-            frame.colors.compact_fill,
-            frame.colors.compact_text,
+            frame.colors.chrome_fills[HitKind.COMPACT_TOGGLE],
+            frame.colors.chrome_texts[HitKind.COMPACT_TOGGLE],
             frame.widget_scale,
             frame.icon_scale,
         )
@@ -1165,7 +1232,7 @@ def paint_grip(frame: OverlayPaintFrame) -> None:
         )
         paint_button(
             grip_rect,
-            ButtonSpec(chrome=ButtonChrome.TOOL, content=ButtonContent.ICON, icon="grip", emboss=False),
+            spec_for(chrome_button(HitKind.GRIP)),
             theme,
             grip_color,
             grip_color,
@@ -1268,6 +1335,7 @@ def paint_overlay(frame: OverlayPaintFrame) -> None:
         clip = _begin_scissor(clip_rect)
     paint_strip(frame)
     paint_chrome(frame)
+    paint_chrome_rows(frame)
     if frame.placed.search_rect is not None:
         paint_search_bar(
             frame.placed.search_rect,

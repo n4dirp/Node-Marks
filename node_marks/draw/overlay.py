@@ -13,6 +13,7 @@ import bpy
 
 from .. import __package__ as base_package
 from ..core.buttons import _reorder_group_indices, _reorder_indices
+from ..core.chrome import CHROME_BUTTONS, visible_chrome_buttons
 from ..core.constants import BUTTON_ICON_SIZE, TREE_CARD_HEIGHT, TREE_CARD_ICON_GAP
 from ..core.helpers import (
     _get_max_button_width,
@@ -148,9 +149,7 @@ def draw_node_marks() -> None:
         views = tuple(
             view
             for view in scope_views
-            if _view_matches_query(
-                view, search_query, case_sensitive=case_sensitive, exact_match=exact_match
-            )
+            if _view_matches_query(view, search_query, case_sensitive=case_sensitive, exact_match=exact_match)
         )
     else:
         views = scope_views
@@ -179,21 +178,24 @@ def draw_node_marks() -> None:
             owner_tree = _view_tree(view)
             tree_keys.append(owner_tree.as_pointer() if owner_tree is not None else 0)
             tree_labels.append(_view_tree_label(view))
+    # The registry gates each chrome button by its visibility setting; the
+    # Compact toggle additionally needs both mode glyphs.
+    visible_chrome = {def_.kind for def_ in visible_chrome_buttons(settings)}
     layout_kwargs = dict(
         scope=scope,
         compact=compact,
         two_rows=settings.overlay_layout == "TWO_ROWS",
-        show_list_menu=bool(settings.show_list_menu_button) and not compact,
-        show_scope_button=bool(settings.show_scope_button),
-        show_move_button=bool(settings.show_move_button),
+        show_list_menu=HitKind.MENU in visible_chrome and not compact,
+        show_scope_button=HitKind.SCOPE in visible_chrome,
+        show_move_button=HitKind.GRIP in visible_chrome,
         scope_icon_available=_get_icon_texture("scope" if scope == "ALL_TYPES" else "scope_filled") is not None,
         show_compact_button=(
-            bool(settings.show_compact_toggle)
+            HitKind.COMPACT_TOGGLE in visible_chrome
             and _get_icon_texture("fullscreen_enter") is not None
             and _get_icon_texture("fullscreen_exit") is not None
         ),
         icon_scale=icon_scale,
-        show_trees_button=bool(settings.show_trees_button),
+        show_trees_button=HitKind.TREES in visible_chrome,
         show_index_cards=bool(settings.show_index_cards),
         widget_scale=widget_scale,
         max_button_width=_get_max_button_width(settings),
@@ -401,29 +403,15 @@ def draw_node_marks() -> None:
             preview_fills.append(fill)
             preview_texts.append(text)
             preview_currents.append(is_current)
-    # The menu-opening buttons paint with the menu palette Blender's own menus
-    # use, not the tool palette the rest of the row mirrors.
-    menu_pressed = state.pressed == (HitKind.MENU, None)
-    menu_hovered = state.hovered == (HitKind.MENU, None)
-    scope_pressed = state.pressed == (HitKind.SCOPE, None)
-    scope_hovered = state.hovered == (HitKind.SCOPE, None)
-    menu_fill, menu_text = interaction_colors(menu_pressed, menu_hovered, theme, ButtonChrome.MENU)
-    trees_pressed = state.pressed == (HitKind.TREES, None)
-    trees_hovered = state.hovered == (HitKind.TREES, None)
-    trees_fill, trees_text = interaction_colors(trees_pressed, trees_hovered, theme, ButtonChrome.MENU)
-    scope_fill, scope_text = interaction_colors(scope_pressed, scope_hovered, theme, ButtonChrome.MENU)
-    create_pressed = state.pressed == (HitKind.CREATE_VIEWS, None)
-    create_hovered = state.hovered == (HitKind.CREATE_VIEWS, None)
-    create_fill, create_text = interaction_colors(create_pressed, create_hovered, theme, ButtonChrome.MENU)
-    add_fill, add_text = interaction_colors(
-        state.pressed == (HitKind.ADD, None), state.hovered == (HitKind.ADD, None), theme, ButtonChrome.TOOL
-    )
-    compact_fill, compact_text = interaction_colors(
-        state.pressed == (HitKind.COMPACT_TOGGLE, None),
-        state.hovered == (HitKind.COMPACT_TOGGLE, None),
-        theme,
-        ButtonChrome.TOOL,
-    )
+    # The chrome buttons paint with their registry palette: the menu-opening
+    # buttons take the menu palette Blender's own menus use, not the tool
+    # palette the rest of the row mirrors.
+    chrome_fills: dict = {}
+    chrome_texts: dict = {}
+    for kind, def_ in CHROME_BUTTONS.items():
+        pressed = state.pressed == (kind, None)
+        hovered = state.hovered == (kind, None) and not pressed
+        chrome_fills[kind], chrome_texts[kind] = interaction_colors(pressed, hovered, theme, def_.chrome)
     # Dim while the editor frames a saved view: saving again would only
     # duplicate it, and the press still runs the operator. Frozen across a
     # view-switch animation so the sweeping viewport does not flash it.
@@ -435,8 +423,8 @@ def draw_node_marks() -> None:
     if add_disabled:
         # Half alpha washes the button out over the backdrop instead of
         # darkening it.
-        add_fill = _alpha_mul(add_fill, 0.5)
-        add_text = _alpha_mul(add_text, 0.5)
+        chrome_fills[HitKind.ADD] = _alpha_mul(chrome_fills[HitKind.ADD], 0.5)
+        chrome_texts[HitKind.ADD] = _alpha_mul(chrome_texts[HitKind.ADD], 0.5)
 
     colors = OverlayPaintColors(
         fills=fills,
@@ -445,19 +433,9 @@ def draw_node_marks() -> None:
         preview_fills=preview_fills,
         preview_texts=preview_texts,
         preview_currents=preview_currents,
-        menu_fill=menu_fill,
-        menu_text=menu_text,
-        trees_fill=trees_fill,
-        trees_text=trees_text,
-        scope_fill=scope_fill,
-        scope_text=scope_text,
-        add_fill=add_fill,
-        add_text=add_text,
+        chrome_fills=chrome_fills,
+        chrome_texts=chrome_texts,
         add_disabled=add_disabled,
-        create_fill=create_fill,
-        create_text=create_text,
-        compact_fill=compact_fill,
-        compact_text=compact_text,
     )
     frame = OverlayPaintFrame(
         settings=settings,

@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import StrEnum
 from math import floor
 
 import blf
 
+from ..core.chrome import ButtonChrome, ButtonContent, ChromeButtonDef
 from ..core.constants import (
     BLF_SHADOW_OUTLINE,
     BUTTON_GAP,
@@ -37,29 +37,6 @@ from .gpu_draw import (
     _draw_tinted_image,
 )
 from .icon_textures import _get_icon_texture
-
-
-class ButtonChrome(StrEnum):
-    """Identifies the box style a button paints with.
-
-    TOOL and TAB share the tool palette; MENU takes Blender's own menu
-    palette and REGULAR the regular-widget palette. TAB's selected fill is
-    driven by the current view rather than the press.
-    """
-
-    TOOL = "TOOL"
-    MENU = "MENU"
-    REGULAR = "REGULAR"
-    TAB = "TAB"
-
-
-class ButtonContent(StrEnum):
-    """Identifies what a button paints inside its box."""
-
-    ICON = "ICON"
-    TEXT = "TEXT"
-    ICON_TEXT = "ICON_TEXT"
-
 
 # Padding between the menu arrow and the button's right edge, in widget-scale
 # units. Small, the way Blender's own menu buttons pad their arrow.
@@ -184,6 +161,30 @@ def interaction_colors(pressed: bool, hovered: bool, theme: ButtonTheme, chrome:
     if hovered:
         return _color_contrast(base_fill, 1.15), base_text
     return base_fill, base_text
+
+
+def palette_border(theme: ButtonTheme, chrome: ButtonChrome) -> tuple:
+    """Return the border color *chrome*'s palette strokes button boxes with."""
+    if chrome == ButtonChrome.REGULAR:
+        return theme.regular_border
+    if chrome == ButtonChrome.MENU:
+        return theme.menu_border
+    return theme.tool_border
+
+
+def spec_for(def_: ChromeButtonDef, icon: str | None = None) -> ButtonSpec:
+    """Return the ButtonSpec a chrome button's registry entry paints with.
+
+    *icon* overrides the entry's glyph for buttons whose icon resolves per
+    frame (the scope filter, the Compact Mode toggle).
+    """
+    return ButtonSpec(
+        chrome=def_.chrome,
+        content=def_.content,
+        icon=def_.icon if icon is None else icon,
+        arrow=def_.arrow,
+        emboss=def_.emboss,
+    )
 
 
 def _label_font_sizes(scale: float, font_scale: float = 1.0) -> tuple[int, int]:
@@ -627,12 +628,7 @@ def paint_button(
     if spec.emboss:
         border_width = theme.border_width
         shadow_offset = round(1 * scale)
-        if spec.chrome == ButtonChrome.REGULAR:
-            border = theme.regular_border
-        elif spec.chrome == ButtonChrome.MENU:
-            border = theme.menu_border
-        else:
-            border = theme.tool_border
+        border = palette_border(theme, spec.chrome)
         if spec.border_alpha != 1.0:
             border = _alpha_mul(border, spec.border_alpha)
         _draw_filled_rounded_rect(

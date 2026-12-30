@@ -188,11 +188,7 @@ def test_sub_type_scope_lists_only_matching_geometry_asset_trees():
     _views._view_tree = lambda view: view.tree
     try:
         views = [_StubView(modifier_tree), _StubView(tool_tree), _StubView(plain_tree)]
-        listed = [
-            view
-            for view in views
-            if _views._view_is_listed(view, "SUB_TYPE", modifier_tree, "GeometryNodeTree")
-        ]
+        listed = [view for view in views if _views._view_is_listed(view, "SUB_TYPE", modifier_tree, "GeometryNodeTree")]
         assert listed == [views[0]]
     finally:
         _views._view_tree = original_view_tree
@@ -238,10 +234,7 @@ def test_categories_carry_their_tree_type():
         textures=_StubCollection(),
     )
     try:
-        categories = [
-            (key, tree_type)
-            for key, tree_type, _label, _icon, _entries, _start in _views._tree_categories()
-        ]
+        categories = [(key, tree_type) for key, tree_type, _label, _icon, _entries, _start in _views._tree_categories()]
         assert categories == [
             (("TREE", "ShaderNodeTree"), "ShaderNodeTree"),
             (("GEOMETRY", "MODIFIER"), "GeometryNodeTree"),

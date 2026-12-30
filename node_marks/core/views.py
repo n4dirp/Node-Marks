@@ -432,9 +432,7 @@ def _view_is_listed(view, scope: str, tree, tree_type) -> bool:
     return tree is not None and _view_belongs(view, tree)
 
 
-def _view_matches_query(
-    view, query: str, *, case_sensitive: bool = False, exact_match: bool = False
-) -> bool:
+def _view_matches_query(view, query: str, *, case_sensitive: bool = False, exact_match: bool = False) -> bool:
     """Return True when *view* passes the search filter.
 
     An empty *query* filters nothing and keeps every view; otherwise the view
