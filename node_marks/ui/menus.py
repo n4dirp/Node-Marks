@@ -154,7 +154,9 @@ class NODEMARKS_MT_create_views(Menu):
             layout.label(text="No Node Trees", icon="INFO")
             return
         total = sum(len(entries) for _sub_type, _tree_type, _label, _icon, entries, _start in categories)
-        item = layout.operator("nodemarks.create_views", text=_count_label("All Node Trees", total, show_counts))
+        item = layout.operator(
+            "nodemarks.create_views", text=_count_label("All Node Trees", total, show_counts), icon="ADD"
+        )
         item.sub_type = ""
         layout.separator()
         for sub_type, _tree_type, label, _icon, entries, _start in categories:
