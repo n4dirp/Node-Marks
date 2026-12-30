@@ -37,7 +37,7 @@ class NODEMARKS_MT_actions_menu(Menu):
         layout.separator()
         sub = layout.row()
         sub.operator_context = "INVOKE_DEFAULT"
-        sub.operator("nodemarks.rename_view", text="Rename View", icon="GREASEPENCIL")
+        sub.operator("nodemarks.rename_view", text="Rename View...", icon="GREASEPENCIL")
         layout.separator()
         layout.operator("nodemarks.sort_views", text="Sort All Views...", icon="SORTALPHA")
         layout.separator()

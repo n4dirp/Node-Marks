@@ -504,6 +504,43 @@ def test_two_rows_add_button_carries_the_save_view_label():
     assert two.add_w > one.add_w
 
 
+def test_two_rows_collapses_the_empty_view_band():
+    """Two Rows with nothing to list drops the dead band and keeps one row."""
+    empty = _compute_layout(**_base_kwargs(two_rows=True, show_trees_button=True))
+    assert empty is not None
+    assert not empty.two_rows
+    assert empty.panel_h == empty.size + 2 * empty.padding
+    views = [_StubView("Overview")]
+    filled = _compute_layout(**_base_kwargs(views=views, tree_keys=[0], two_rows=True, show_trees_button=True))
+    assert filled is not None
+    assert filled.two_rows
+    assert filled.panel_h > empty.panel_h
+
+
+def test_two_rows_collapses_the_empty_grouped_band():
+    """A grouped scope with no views loses its dead card band as well."""
+    grouped = _compute_layout(**_base_kwargs(scope="ALL_TYPES", two_rows=True, show_trees_button=True))
+    assert grouped is not None
+    assert not grouped.two_rows
+    assert grouped.size == grouped.tab_h
+
+
+def test_two_rows_keeps_the_band_for_a_no_matches_message():
+    """A filtered-out scope still shows its message band instead of collapsing."""
+    layout = _compute_layout(
+        **_base_kwargs(
+            two_rows=True,
+            show_trees_button=True,
+            show_search_bar=True,
+            search_no_match=True,
+        )
+    )
+    assert layout is not None
+    assert layout.two_rows
+    assert layout.placeholder_w > 0
+    assert layout.panel_h > layout.size + 2 * layout.padding
+
+
 def test_joined_chrome_row_places_the_save_pair_flush():
     """The save group places flush and publishes one joined row."""
     layout = _compute_layout(**_base_kwargs())

@@ -235,7 +235,9 @@ def _compute_layout(
     the caller draws nothing. The side tree-name card draws outside the row
     and plays no part in this layout. *two_rows* moves every chrome button
     into a toolbar band above the saved views, which then spans the full
-    panel width; Compact Mode ignores it and keeps its single band.
+    panel width; Compact Mode ignores it and keeps its single band. With
+    nothing to list and no placeholder message, the empty view band collapses
+    and the row stays single even under Two Rows.
     """
     font_size = max(1, int(FONT_SIZE * widget_scale))
     sub_font_size = max(1, round(SUB_LABEL_FONT_SIZE * widget_scale))
@@ -443,6 +445,11 @@ def _compute_layout(
     # views, which then spans the panel's full width; Compact Mode keeps its
     # single band regardless.
     two_rows = two_rows and not compact
+    if not widths and not placeholder_w:
+        # Nothing to list and no message to show: the view band would be dead
+        # space under the toolbar, so the panel collapses to its chrome row.
+        size = tab_h
+        two_rows = False
     row_gap = button_gap if two_rows else 0
     toolbar_h = round(icon_zone) if two_rows else 0
     panel_h = size + 2 * padding + (row_gap + toolbar_h if two_rows else 0)
